@@ -1,0 +1,39 @@
+# RHelper relay — /etc/systemd/system/rh-relay.service
+#
+# Ставится deploy/server-setup.sh. Пользователь rhelper создаётся там же:
+#   useradd --system --home-dir /opt/rhelper --shell /usr/sbin/nologin rhelper
+# Данные (relay.json с хэшами токенов, devices.json) — /opt/rhelper/data,
+# владелец rhelper, 0700. Файлы для скачивания — /opt/rhelper/dl (только чтение).
+# Слушает 127.0.0.1:8790 (relay.json "listen"); наружу — через nginx (deploy/nginx-rh.conf).
+# Первый токен (до первого запуска):
+#   sudo -u rhelper /opt/rhelper/bin/rh-relay token new --data /opt/rhelper/data
+[Unit]
+Description=RHelper relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=rhelper
+Group=rhelper
+ExecStart=/opt/rhelper/bin/rh-relay serve --data /opt/rhelper/data
+Restart=always
+RestartSec=3
+# Вызовы длятся до часа; при остановке хватает пары секунд.
+TimeoutStopSec=15
+LimitNOFILE=65536
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/opt/rhelper/data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

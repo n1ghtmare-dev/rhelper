@@ -1,0 +1,18 @@
+# RHelper: управление этим устройством из Claude Code через посредника.
+# Создано «rh-agent service-install»; удаляется «rh-agent service-uninstall».
+[Unit]
+Description=RHelper Agent
+Wants=network-online.target
+After=network-online.target
+# Never give up restarting (the agent exits with code 1 after a self-update).
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+ExecStart={{.ExecStart}}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

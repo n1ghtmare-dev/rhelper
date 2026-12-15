@@ -1,0 +1,237 @@
+# RHelper CI/CD.
+#
+# push в main / feat/** и PR: go vet + go test на Ubuntu и Windows (CGO выкл.),
+#   плюс проверки установщиков (install/install_test.*).
+# тег vX.Y.Z: то же + сборка scripts/build.ps1 (как локально) → GitHub Release
+#   → деплой на сервер по SSH (rsync в /opt/rhelper/dl, бинарник посредника в
+#   /opt/rhelper/bin/rh-relay, systemctl restart rh-relay, smoke-проверки).
+#
+# Секреты деплоя (environment production или репозиторий): SSH_HOST, SSH_PORT,
+# SSH_USER, SSH_PRIVATE_KEY. Нет хотя бы одного — деплой пропускается с
+# предупреждением (сборка и релиз остаются). SSH_KNOWN_HOSTS (строки known_hosts
+# сервера: ssh-keyscan -p PORT HOST) — закрепляет ключ сервера; без него
+# ключ берётся ssh-keyscan при каждом деплое (с предупреждением).
+# Переменная репозитория RELAY_ARCH: amd64 (по умолчанию) или arm64 — архитектура сервера.
+# SSH_USER — root либо пользователь с беспарольным sudo (rsync и systemctl идут через sudo -n).
+# Сервер готовится один раз скриптом deploy/server-setup.sh (см. README).
+name: release
+
+on:
+  push:
+    branches: [main, 'feat/**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: '0'
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        # На Windows-раннере есть права администратора: идёт и настоящая
+        # установка службы (internal/winsvc TestServiceInstallUninstall).
+        run: go test -count=1 -timeout 20m ./...
+      - name: install.sh tests
+        if: runner.os == 'Linux'
+        run: sh install/install_test.sh
+      - name: install.ps1 tests
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File install\install_test.ps1
+
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build dist/
+        # Тот же скрипт, что и локально. Он же проверяет, что rh-agent/rh-relay/
+        # rh-mcp version (linux-amd64) и manifest.json == версия тега без «v»:
+        # иначе агенты обновлялись бы по кругу.
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./scripts/build.ps1 -Version $env:TAG
+      - name: check version guard
+        run: |
+          set -eu
+          want="${GITHUB_REF_NAME#v}"
+          for b in rh-agent-linux-amd64 rh-relay-linux-amd64 rh-mcp-linux-amd64; do
+            got=$(./dist/$b version)
+            echo "$b version = $got"
+            [ "$got" = "$want" ] || { echo "::error::$b version '$got' != tag version '$want'"; exit 1; }
+          done
+          grep -q "\"version\":\"$want\"" dist/manifest.json || { echo "::error::manifest.json version != $want"; exit 1; }
+          (cd dist && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "RHelper $TAG" --generate-notes --verify-tag
+          fi
+
+  deploy:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: rhelper-deploy-production
+      cancel-in-progress: false
+    env:
+      RELAY_ARCH: ${{ vars.RELAY_ARCH || 'amd64' }}
+      RELAY_URL: https://rh.indigosmart.ru
+      SITE_URL: https://indigosmart.ru/
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Setup SSH
+        id: ssh
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -e
+          missing=()
+          [ -z "$SSH_HOST" ] && missing+=("SSH_HOST")
+          [ -z "$SSH_USER" ] && missing+=("SSH_USER")
+          [ -z "$SSH_PORT" ] && missing+=("SSH_PORT")
+          [ -z "$SSH_PRIVATE_KEY" ] && missing+=("SSH_PRIVATE_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::warning::Деплой пропущен: нет GitHub Secrets: ${missing[*]} (gh secret set ...). Сборка и релиз готовы."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$RELAY_ARCH" in amd64|arm64) ;; *) echo "::error::RELAY_ARCH=$RELAY_ARCH (нужно amd64 или arm64)"; exit 1 ;; esac
+          [ -f "dist/rh-relay-linux-$RELAY_ARCH" ] || { echo "::error::нет dist/rh-relay-linux-$RELAY_ARCH"; exit 1; }
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            echo "strict=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Нет секрета SSH_KNOWN_HOSTS — ключ сервера берётся ssh-keyscan без проверки. Закрепите: ssh-keyscan -p PORT HOST | gh secret set SSH_KNOWN_HOSTS"
+            ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null || true
+            echo "strict=accept-new" >> "$GITHUB_OUTPUT"
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        if: steps.ssh.outputs.enabled == 'true'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          STRICT: ${{ steps.ssh.outputs.strict }}
+        run: |
+          set -eu
+          want="${GITHUB_REF_NAME#v}"
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=$STRICT -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o LogLevel=ERROR -o ConnectTimeout=20"
+          DEST="$SSH_USER@$SSH_HOST"
+          if [ "$SSH_USER" = root ]; then SUDO=""; else SUDO="sudo -n"; fi
+          RSYNC_PATH="${SUDO:+$SUDO }rsync"
+
+          # Сервер должен быть подготовлен deploy/server-setup.sh.
+          $SSH "$DEST" "$SUDO test -d /opt/rhelper/dl && $SUDO test -f /etc/systemd/system/rh-relay.service" || {
+            echo "::error::Сервер не подготовлен: нет /opt/rhelper/dl или rh-relay.service — запустите deploy/server-setup.sh (см. README)"
+            exit 1
+          }
+
+          # 1. Бинарники агентов, rh-mcp и установщики (manifest.json не трогаем:
+          #    агенты не должны увидеть новую версию, пока посредник не обновлён).
+          mkdir -p stage
+          cp dist/rh-agent-* dist/rh-mcp-* dist/install.ps1 dist/install.sh dist/SHA256SUMS stage/
+          rsync -rtzc --delete --exclude=manifest.json --chmod=D755,F644 --no-owner --no-group \
+            --rsync-path="$RSYNC_PATH" -e "$SSH" stage/ "$DEST:/opt/rhelper/dl/"
+
+          # 2. Посредник: во временный файл рядом, атомарная замена, рестарт,
+          #    до ~10 с ждём active, проверяем версию.
+          rsync -tzc --chmod=F755 --no-owner --no-group \
+            --rsync-path="$RSYNC_PATH" -e "$SSH" "dist/rh-relay-linux-$RELAY_ARCH" "$DEST:/opt/rhelper/bin/rh-relay.new"
+          got=$($SSH "$DEST" "set -e
+            $SUDO chown root:root /opt/rhelper/bin/rh-relay.new
+            $SUDO chmod 755 /opt/rhelper/bin/rh-relay.new
+            $SUDO mv -f /opt/rhelper/bin/rh-relay.new /opt/rhelper/bin/rh-relay
+            if ! $SUDO test -f /opt/rhelper/data/relay.json; then
+              echo '::warning::Нет /opt/rhelper/data/relay.json — посредник не запустится. Создайте токен: sudo -u rhelper /opt/rhelper/bin/rh-relay token new --data /opt/rhelper/data' >&2
+            fi
+            $SUDO systemctl enable rh-relay >/dev/null 2>&1 || true
+            $SUDO systemctl restart rh-relay
+            n=0
+            while :; do
+              sleep 2
+              n=\$((n + 1))
+              # active и не перезапускается (Restart=always прячет падение).
+              if $SUDO systemctl is-active --quiet rh-relay && [ \$n -ge 3 ]; then break; fi
+              if [ \$n -ge 5 ]; then
+                echo 'rh-relay не active после рестарта' >&2
+                $SUDO journalctl -u rh-relay -n 50 --no-pager >&2
+                exit 1
+              fi
+            done
+            /opt/rhelper/bin/rh-relay version") || { echo "::error::rh-relay не запустился (журнал выше)"; exit 1; }
+          echo "rh-relay version = $got"
+          [ "$got" = "$want" ] || { echo "::error::на сервере rh-relay version '$got' != '$want' — manifest.json не публикую"; exit 1; }
+
+          # 3. Только теперь — manifest.json (агенты начнут обновляться).
+          rsync -tzc --chmod=F644 --no-owner --no-group \
+            --rsync-path="$RSYNC_PATH" -e "$SSH" dist/manifest.json "$DEST:/opt/rhelper/dl/manifest.json"
+
+      - name: Smoke test
+        if: steps.ssh.outputs.enabled == 'true'
+        run: |
+          set -u
+          want="${GITHUB_REF_NAME#v}"
+          ok=
+          for i in 1 2 3 4 5 6; do
+            if curl -sf -m 20 "$RELAY_URL/dl/manifest.json" | grep -q "\"version\":\"$want\""; then ok=1; break; fi
+            sleep 5
+          done
+          [ -n "$ok" ] || { echo "::error::$RELAY_URL/dl/manifest.json не отдаёт версию $want"; exit 1; }
+          curl -sf -m 20 -o /dev/null "$RELAY_URL/i" || { echo "::error::$RELAY_URL/i недоступен"; exit 1; }
+          curl -sf -m 20 -o /dev/null "$RELAY_URL/i.sh" || { echo "::error::$RELAY_URL/i.sh недоступен"; exit 1; }
+          code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$SITE_URL")
+          [ "$code" = 200 ] || { echo "::error::$SITE_URL отвечает $code вместо 200 — проверьте nginx"; exit 1; }
+          echo "OK: $RELAY_URL отдаёт $want, $SITE_URL — 200"

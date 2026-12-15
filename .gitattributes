@@ -1,0 +1,11 @@
+# Embedded into rh-agent and installed on Linux/macOS: always LF.
+deploy/*.tmpl text eol=lf
+
+# Installers run by sh on Linux/macOS: always LF.
+install/*.sh text eol=lf
+
+# Server files copied from a Windows checkout to Linux: always LF.
+deploy/*.sh text eol=lf
+deploy/*.service text eol=lf
+deploy/*.conf text eol=lf
+.github/workflows/*.yml text eol=lf

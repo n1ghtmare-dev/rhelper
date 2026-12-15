@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RHelper</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#fff);
+  --text:var(--tg-theme-text-color,#000);
+  --hint:var(--tg-theme-hint-color,#8a8a8e);
+  --sec:var(--tg-theme-secondary-bg-color,#f1f1f4);
+  --sect:var(--tg-theme-section-bg-color,#fff);
+  --accent:var(--tg-theme-button-color,#2ea6ff);
+  --accent-text:var(--tg-theme-button-text-color,#fff);
+  --sep:color-mix(in srgb, var(--hint) 24%, transparent);
+  --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--sec);color:var(--text);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro",Roboto,"Helvetica Neue",sans-serif}
+body{padding:14px 14px 40px;max-width:640px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+.hint{color:var(--hint)}
+.hidden{display:none !important}
+
+h2{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--hint);margin:22px 6px 8px}
+.card{background:var(--sect);border-radius:var(--radius);overflow:hidden}
+
+/* connect */
+.connect{padding:14px}
+.connect .row{display:flex;gap:8px}
+.connect input{flex:1;min-width:0;background:var(--sec);border:1px solid transparent;border-radius:10px;
+  padding:12px 13px;outline:none}
+.connect input:focus{border-color:var(--accent)}
+#code{font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.connect .name{margin-top:8px;width:100%}
+.btn{display:block;width:100%;margin-top:10px;background:var(--accent);color:var(--accent-text);
+  border-radius:10px;padding:12px;font-weight:600;transition:opacity .15s}
+.btn:active{opacity:.7}
+.btn:disabled{opacity:.5}
+.connect .sub{margin:9px 2px 0;font-size:13px}
+
+/* list */
+.dev{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}
+.dev + .dev{border-top:1px solid var(--sep)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hint);flex:0 0 auto;opacity:.5}
+.dev.on .dot{background:#34c759;opacity:1}
+.dev.paused .dot{background:#ff9f0a;opacity:1}
+.meta{flex:1;min-width:0}
+.meta .nm{font-weight:590;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta .su{font-size:13px;color:var(--hint);margin-top:1px}
+.chev{color:var(--hint);font-size:20px;opacity:.5}
+.acts{display:flex;gap:8px;padding:0 14px 13px;flex-wrap:wrap}
+.acts.hidden{display:none}
+.act{background:var(--sec);border-radius:9px;padding:9px 13px;font-size:14px;font-weight:500}
+.act:active{opacity:.6}
+.act.danger{color:#ff3b30}
+
+.cmd{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
+.cmd + .cmd{border-top:1px solid var(--sep)}
+.cmd:active{background:var(--sec)}
+.cmd-body{flex:1;min-width:0}
+.cmd-os{font-size:12px;color:var(--hint);margin-bottom:3px}
+.cmd code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copy{color:var(--accent);font-size:15px;font-weight:600;flex:0 0 auto}
+.empty{padding:26px 16px;text-align:center}
+.empty code{display:inline-block;margin-top:8px;background:var(--sec);border-radius:8px;padding:8px 11px;
+  font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;z-index:50;max-width:90%}
+.toast.show{opacity:.92}
+#gate{padding:40px 20px;text-align:center}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid var(--accent-text);border-top-color:transparent;
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:60;padding:12px}
+.ov img{max-width:100%;max-height:92vh;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div id="gate" class="hidden">
+  <h2 style="text-transform:none;font-size:17px;color:var(--text)">RHelper</h2>
+  <p class="hint">Открой это приложение через своего бота RHelper в Telegram.</p>
+</div>
+
+<main id="app" class="hidden">
+  <h2>Подключить устройство</h2>
+  <div class="card connect">
+    <div class="row">
+      <input id="code" inputmode="numeric" autocomplete="off" placeholder="код · 442-829">
+    </div>
+    <input id="name" class="name" autocomplete="off" placeholder="имя (необязательно)">
+    <button class="btn" id="connectBtn">Подключить</button>
+    <div class="sub hint">Запусти команду на устройстве — оно покажет код, введи его сюда.</div>
+  </div>
+
+  <h2>Команда для установки</h2>
+  <div class="card">
+    <div class="cmd" data-cmd="irm https://rh.indigosmart.ru/i | iex">
+      <div class="cmd-body"><div class="cmd-os">Windows · PowerShell</div><code>irm https://rh.indigosmart.ru/i | iex</code></div>
+      <span class="copy">Копировать</span>
+    </div>
+    <div class="cmd" data-cmd="curl -fsSL https://rh.indigosmart.ru/i.sh | sh">
+      <div class="cmd-body"><div class="cmd-os">Linux · macOS</div><code>curl -fsSL https://rh.indigosmart.ru/i.sh | sh</code></div>
+      <span class="copy">Копировать</span>
+    </div>
+  </div>
+
+  <h2 id="devHdr">Устройства</h2>
+  <div class="card" id="list"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+const initData = tg ? tg.initData : "";
+const $ = s => document.querySelector(s);
+let devices = [], openId = null, timer = null;
+
+if (tg) { tg.ready(); tg.expand(); try{ tg.setHeaderColor('secondary_bg_color'); }catch(e){} }
+
+if (!initData) { $("#gate").classList.remove("hidden"); }
+else { $("#app").classList.remove("hidden"); start(); }
+
+function toast(t){ const e=$("#toast"); e.textContent=t; e.classList.add("show"); setTimeout(()=>e.classList.remove("show"),2200); }
+function esc(s){ return (s==null?"":String(s)).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+async function api(method, path, body){
+  const r = await fetch(path, { method,
+    headers:{ "X-Telegram-Init-Data": initData, ...(body?{"Content-Type":"application/json"}:{}) },
+    body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch(_){}
+  return { status:r.status, j };
+}
+
+function start(){ load(); clearInterval(timer); timer=setInterval(load, 5000); }
+
+async function load(){
+  const { status, j } = await api("GET", "/tgapi/devices");
+  if (status === 401){ toast("Нет доступа"); return; }
+  if (status !== 200 || !Array.isArray(j)) return;
+  devices = j; render();
+}
+
+function render(){
+  const on = devices.filter(d=>d.online).length;
+  $("#devHdr").textContent = devices.length ? `Устройства · ${on}/${devices.length} онлайн` : "Устройства";
+  const list = $("#list"); list.innerHTML = "";
+  if (!devices.length){
+    list.innerHTML = `<div class="empty"><div class="hint">Пока ни одного устройства.</div>
+      <code>irm https://rh.indigosmart.ru/i | iex</code></div>`;
+    return;
+  }
+  devices.sort((a,b)=>(b.online-a.online)||a.name.localeCompare(b.name));
+  for (const d of devices){
+    const row = document.createElement("div");
+    row.className = "dev" + (d.online?" on":"") + (d.paused?" paused":"");
+    const sub = d.online ? (d.paused?"на паузе":"онлайн") : "офлайн";
+    row.innerHTML = `<span class="dot"></span>
+      <div class="meta"><div class="nm">${esc(d.name)}</div>
+      <div class="su">${esc(d.os||"")} · ${sub}</div></div>
+      <span class="chev">${openId===d.id?"▾":"›"}</span>`;
+    row.onclick = ()=>{ openId = openId===d.id?null:d.id; render(); };
+    list.appendChild(row);
+    if (openId === d.id){
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      const mk=(label,cls,fn)=>{ const b=document.createElement("button"); b.className="act"+(cls?" "+cls:""); b.textContent=label; b.onclick=e=>{e.stopPropagation();fn();}; return b; };
+      if (d.online && d.os==="windows") acts.appendChild(mk("Экран","",()=>shot(d)));
+      acts.appendChild(mk("Переименовать","",()=>rename(d)));
+      acts.appendChild(mk("Удалить","danger",()=>del(d)));
+      list.appendChild(acts);
+    }
+  }
+}
+
+async function connect(){
+  const raw = $("#code").value.replace(/\D/g,"");
+  if (raw.length !== 6){ toast("Введи 6 цифр кода"); return; }
+  const name = $("#name").value.trim() || ("device-"+(Date.now()%100000));
+  const btn = $("#connectBtn"); btn.disabled=true; const old=btn.textContent;
+  btn.innerHTML = '<span class="spin"></span> подключаю…';
+  try{
+    const { status, j } = await api("POST","/tgapi/pair/claim",{ code:raw, name });
+    if (status === 404){ toast("Код не найден или истёк"); return; }
+    if (status === 409){ toast("Имя занято — укажи другое"); return; }
+    if (status !== 200 || !j || !j.device_id){ toast("Ошибка привязки"); return; }
+    const dev = j.device_id;
+    $("#code").value=""; $("#name").value="";
+    // ждём подключения, переименовываем по имени ПК
+    let online=false;
+    for (let i=0;i<12;i++){
+      await new Promise(r=>setTimeout(r,2500));
+      const l = await api("GET","/tgapi/devices");
+      const found = Array.isArray(l.j) && l.j.find(x=>x.id===dev);
+      if (found && found.online){ online=true; break; }
+    }
+    if (online){
+      const si = await api("POST",`/tgapi/devices/${dev}/call`,{op:"sysinfo",args:{},timeout_sec:30});
+      const hn = si.j && si.j.ok && si.j.result && si.j.result.hostname;
+      if (hn) await api("PATCH",`/tgapi/devices/${dev}`,{name:hn});
+      toast("✅ Подключено: "+(hn||name));
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+    } else {
+      toast("Привязано, ждём выхода на связь…");
+    }
+    load();
+  } finally { btn.disabled=false; btn.textContent=old; }
+}
+function copyText(t){
+  const done=()=>{ toast("Скопировано"); if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light"); };
+  const fb=()=>{ const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ toast("Выдели и скопируй вручную"); } ta.remove(); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb);
+  else fb();
+}
+document.querySelectorAll(".cmd").forEach(el => el.onclick = () => copyText(el.dataset.cmd));
+
+$("#connectBtn").onclick = connect;
+$("#code").addEventListener("input", e=>{
+  let v = e.target.value.replace(/\D/g,"").slice(0,6);
+  e.target.value = v.length>3 ? v.slice(0,3)+"-"+v.slice(3) : v;
+});
+
+async function shot(d){
+  toast("Снимаю экран…");
+  const { j } = await api("POST",`/tgapi/devices/${d.id}/call`,{op:"screenshot",args:{display:0,max_side:1400},timeout_sec:40});
+  if (!j || !j.ok || !j.result){ toast("Не удалось снять экран"); return; }
+  const ov=document.createElement("div"); ov.className="ov";
+  ov.innerHTML=`<img src="data:image/png;base64,${j.result.png_b64}">`;
+  ov.onclick=()=>ov.remove(); document.body.appendChild(ov);
+}
+function rename(d){
+  const ask = (name)=>{ if(!name||name===d.name) return;
+    api("PATCH",`/tgapi/devices/${d.id}`,{name}).then(r=>{ toast(r.status===200?"Готово":"Ошибка"); load(); }); };
+  if (tg && tg.showPopup){
+    // Telegram has no text-input popup; fall back to prompt
+    const n = prompt("Новое имя:", d.name); ask(n);
+  } else { ask(prompt("Новое имя:", d.name)); }
+}
+function del(d){
+  const go = ()=> api("DELETE",`/tgapi/devices/${d.id}`).then(r=>{ toast(r.status<300?"Удалено":"Ошибка"); if(openId===d.id)openId=null; load(); });
+  if (tg && tg.showConfirm) tg.showConfirm(`Удалить «${d.name}»?`, ok=>{ if(ok) go(); });
+  else if (confirm(`Удалить «${d.name}»?`)) go();
+}
+</script>
+</body>
+</html>
