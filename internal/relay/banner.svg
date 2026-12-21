@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="336" viewBox="0 0 1000 336" role="img" aria-labelledby="title description">
+<title id="title">Три устройства подключены к RHelper</title>
+<desc id="description">Голубые кабели соединяют ноутбук, сервер и рабочий компьютер с модулем RHelper.</desc>
+<defs>
+ <linearGradient id="top" x1="0" x2=".8" y1="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dae0e9"/></linearGradient>
+ <linearGradient id="side" x1="0" x2="1" y1="0" y2=".2"><stop stop-color="#b1baca"/><stop offset=".2" stop-color="#eff2f8"/><stop offset=".83" stop-color="#b3bfce"/><stop offset="1" stop-color="#8896ab"/></linearGradient>
+ <linearGradient id="metal" x1="0" x2=".25" y1="0" y2="1"><stop stop-color="#8893aa"/><stop offset=".48" stop-color="#c1ccda"/><stop offset="1" stop-color="#f8faff"/></linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#485064"/><stop offset=".45" stop-color="#242b37"/><stop offset="1" stop-color="#10121b"/></linearGradient>
+ <linearGradient id="screen" x1=".2" x2=".9" y1="0" y2="1"><stop stop-color="#b7e5ff"/><stop offset=".36" stop-color="#779bff"/><stop offset=".84" stop-color="#2e5cec"/><stop offset="1" stop-color="#123391"/></linearGradient>
+ <linearGradient id="wave" x1=".5" y1="0" x2=".45" y2="1"><stop stop-color="#fbfdff"/><stop offset=".45" stop-color="#82d8ff"/><stop offset="1" stop-color="#1b44d4"/></linearGradient>
+ <linearGradient id="cable" x2="1" y2=".06"><stop stop-color="#1536a2"/><stop offset=".46" stop-color="#426fff"/><stop offset=".82" stop-color="#5684ff"/><stop offset="1" stop-color="#1536a2"/></linearGradient>
+ <filter id="soft" x="-80%" y="-130%" width="260%" height="400%"><feGaussianBlur stdDeviation="9"/></filter>
+ <filter id="small" x="-50%" y="-120%" width="200%" height="360%"><feGaussianBlur stdDeviation="3"/></filter>
+ <pattern id="keys" width="13" height="13" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="11" height="11" rx="2" fill="#404859"/></pattern>
+ <pattern id="vent" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.45" fill="#58667a"/></pattern>
+ <pattern id="fins" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#52596b" stroke-width="1"/></pattern>
+ <clipPath id="frame"><rect x="6" y="6" width="188" height="111" rx="5"/></clipPath>
+ <g id="display">
+  <rect x="-3" y="-2" width="204" height="127" rx="11" fill="url(#side)"/>
+  <rect width="200" height="123" rx="9" fill="#151a25"/>
+  <g clip-path="url(#frame)">
+   <rect width="200" height="123" fill="url(#screen)"/>
+   <path d="M-40 92Q46 -30 126 36T260 33V142H-40Z" fill="url(#wave)"/>
+   <path d="M-10 34C71 151 97 6 214 47V145H-10Z" fill="url(#screen)"/>
+   <path d="M-10 48C90 153 94 18 215 54C90 24 108 194-10 100Z" fill="url(#wave)" opacity=".87"/>
+   <path d="M-12 64C86 200 112 20 216 55C132 32 114 184-12 121Z" fill="#193ece"/>
+   <path d="M-13 74C89 208 117 21 216 55" stroke="#73aaff" stroke-width="2" fill="none"/>
+   <path d="M0 0h110L20 125H0Z" fill="#fff" opacity=".09"/>
+  </g>
+  <circle cx="100" cy="3" r="1.35" fill="#636d7e"/>
+ </g>
+ <path id="wire" d="M458 75H326C283 75 295 114 254 114H178Q147 114 147 155V220M542 75H674C717 75 705 114 746 114H822Q853 114 853 155V220M500 101V231"/>
+ <g id="rack">
+  <path d="M0 0H147V25Q147 31 141 31H6Q0 31 0 25Z" fill="url(#side)" stroke="#a2afbf"/>
+  <rect width="147" height="28" rx="6" fill="url(#top)" stroke="#fff"/>
+  <rect x="9" y="6" width="84" height="16" rx="3" fill="url(#vent)"/>
+  <path d="M104 14h12" stroke="#748296" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="134" cy="14" r="4" fill="#b9c9de"/><circle cx="134" cy="14" r="2.7" fill="#2464fd"/>
+  <path d="M147 5l29-21v24l-29 19Z" fill="#a5b1c2"/>
+ </g>
+</defs>
+<!-- A single set of cables, with a cast shadow and a narrow reflected edge. -->
+<g fill="none" stroke-linejoin="round">
+ <use href="#wire" stroke="#263b71" opacity=".25" transform="translate(0 6)" stroke-width="8" filter="url(#small)"/>
+ <use href="#wire" stroke="#213eaa" stroke-width="8"/>
+ <use href="#wire" stroke="#547bff" transform="translate(0 -1)" stroke-width="6"/>
+ <use href="#wire" stroke="#9abfff" transform="translate(0 -2.5)" stroke-width="1.5"/>
+</g>
+<!-- The RHelper switch -->
+<g transform="translate(500 70)">
+ <ellipse cy="28" rx="72" ry="37" fill="#11234d" opacity=".26" filter="url(#soft)"/>
+ <rect x="-80" y="-1" width="160" height="12" rx="4" fill="url(#metal)"/>
+ <rect x="-8" y="20" width="16" height="50" rx="5" fill="url(#side)"/>
+ <rect x="-65" y="-33" width="130" height="95" rx="25" fill="#101423"/>
+ <rect x="-64" y="-29" width="128" height="85" rx="22" fill="url(#fins)"/>
+ <rect x="-65" y="-45" width="130" height="94" rx="24" fill="url(#face)" stroke="#535d72"/>
+ <rect x="-63" y="-43" width="126" height="89" rx="22" fill="none" stroke="#ffffff" opacity=".18"/>
+ <path d="M7-26 -21 5H-5L-9 29 22-4H5Z" fill="white"/>
+ <path d="M29 55h14" stroke="#75f7c3" stroke-width="3.5" stroke-linecap="round"/>
+</g>
+<!-- Notebook -->
+<g transform="translate(45 102)">
+ <ellipse cx="136" cy="178" rx="129" ry="25" fill="#243957" opacity=".19" filter="url(#soft)"/>
+ <path d="M13 136L179 100 254 147 76 194Z" fill="#354566" opacity=".28" filter="url(#small)"/>
+ <path d="M14 135L190 102 262 142V151Q262 156 255 158L84 196Q75 198 65 193L14 150Q10 147 10 140Z" fill="url(#side)"/>
+ <path d="M13 136L191 99 259 142Q266 147 255 149L82 187Q75 190 67 184L14 143Z" fill="url(#top)" stroke="#fff"/>
+ <g transform="matrix(.865 -.188 .58 .44 25 139)">
+  <rect width="184" height="67" rx="5" fill="#a4b0bf"/>
+  <rect width="184" height="65" rx="5" fill="url(#keys)"/>
+  <rect x="56" y="52" width="71" height="12" rx="2" fill="#404859"/>
+  <rect x="56" y="74" width="75" height="27" rx="3" fill="#d0d6df" stroke="#a1adbe"/>
+ </g>
+ <use href="#display" transform="matrix(.92 -.19 .09 .89 1 32)"/>
+ <path d="M141 178l49-11" stroke="#8b98a9" stroke-width="3" stroke-linecap="round"/>
+</g>
+<!-- Network storage -->
+<g transform="translate(410 199)">
+ <ellipse cx="90" cy="99" rx="101" ry="18" opacity=".22" fill="#283d57" filter="url(#soft)"/>
+ <path d="M4 91l146-3 27-16-3 18-33 16H13Z" filter="url(#small)" fill="#475974" opacity=".42"/>
+ <use href="#rack" y="67"/><use href="#rack" y="34"/><use href="#rack" y="1"/>
+ <path d="M2 3l28-22q3-3 11-3h126q9 0 9 6L146 7Q145 1 136 1H5Z" fill="url(#top)" stroke="#fff"/>
+ <path d="M60-10h60" stroke="#c7d0de" stroke-width="3" stroke-linecap="round"/>
+</g>
+<!-- Desktop and keyboard -->
+<g transform="translate(712 113)">
+ <ellipse cx="128" cy="160" rx="130" ry="26" fill="#243957" opacity=".19" filter="url(#soft)"/>
+ <path d="M86 147l83-9 46 16-82 14Z" fill="#8191a4" filter="url(#small)"/>
+ <path d="M139 92l46 6-7 49 32 4q6 4-2 7l-61 8-66-12Z" fill="url(#side)"/>
+ <path d="M139 92l39 6-6 44q0 5 7 6l27 4-58 9-67-9 42-7q13-1 13-9Z" fill="url(#metal)"/>
+ <use href="#display" transform="matrix(1.09 .147 -.04 .98 29 -15)"/>
+ <path d="M22 147l150 21-29 26L0 170Z" fill="#a2afc0"/>
+ <g transform="matrix(.8 .123 -.41 .38 23 142)">
+  <rect width="189" height="65" rx="7" fill="url(#top)" stroke="#fff"/>
+  <rect x="6" y="5" width="177" height="55" rx="4" fill="url(#keys)" opacity=".8"/>
+  <rect x="52" y="43" width="73" height="12" rx="2" fill="#616c7c"/>
+ </g>
+ <ellipse cx="212" cy="179" rx="20" ry="12" fill="#69758b" opacity=".5" filter="url(#small)"/>
+ <ellipse cx="212" cy="174" rx="21" ry="12" fill="url(#top)" stroke="#c1cad6" transform="rotate(-16 212 174)"/>
+ <path d="M217 168l5-3" stroke="#8b98a9" stroke-width="2" stroke-linecap="round"/>
+</g>
+</svg>
