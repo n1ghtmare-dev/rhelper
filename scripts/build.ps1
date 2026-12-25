@@ -5,9 +5,9 @@
 #   pwsh scripts/build.ps1 -Version v0.1.0
 #
 # Результат (dist/ в .gitignore):
-#   rh-agent-{windows,linux,darwin}-{amd64,arm64}[.exe]
+#   rh-agent-{windows,linux,darwin}-{amd64,arm64}[.exe], rh-agent-windows-386.exe
 #   rh-relay-linux-{amd64,arm64}
-#   rh-mcp-windows-amd64.exe, rh-mcp-linux-amd64, rh-mcp-darwin-arm64
+#   rh-mcp для Windows, Linux и macOS, amd64 и arm64
 #   manifest.json (cmd/rh-manifest), install.ps1, install.sh, SHA256SUMS
 #
 # Проверка версии: собранные для этой машины бинарники по «version» должны
@@ -44,9 +44,9 @@ $hostOS = (& $go env GOOS).Trim()
 $hostArch = (& $go env GOARCH).Trim()
 
 $targets = @(
-    @{ Cmd = 'rh-agent'; Platforms = @('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64') },
+    @{ Cmd = 'rh-agent'; Platforms = @('windows-386', 'windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64') },
     @{ Cmd = 'rh-relay'; Platforms = @('linux-amd64', 'linux-arm64') },
-    @{ Cmd = 'rh-mcp'; Platforms = @('windows-amd64', 'linux-amd64', 'darwin-arm64') }
+    @{ Cmd = 'rh-mcp'; Platforms = @('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'darwin-arm64', 'darwin-amd64') }
 )
 
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }

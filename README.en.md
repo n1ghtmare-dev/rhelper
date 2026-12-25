@@ -8,7 +8,7 @@
 
 Pair a device with a six-digit code. Ask your usual AI assistant to work across your laptop, desktop and server in one conversation.
 
-[**Create an account**](https://rh.indigosmart.ru/signup)　·　[Open dashboard](https://rh.indigosmart.ru/admin)　·　[Self-hosting guide (RU)](docs/personal-relay.md)
+[**Create an account**](https://rh.indigosmart.ru/signup)　·　[Open dashboard](https://rh.indigosmart.ru/admin)　·　[Self-hosting guide (RU)](docs/self-host.md)
 
 <img src="internal/relay/banner.svg" width="760" alt="RHelper connects an AI agent to a laptop, server and desktop">
 
@@ -31,7 +31,7 @@ The hosted dashboard is in Russian. The labels below match the interface.
 
 1. **[Create an account](https://rh.indigosmart.ru/signup).** Enter your email, request a code, enter the eight digits from the email and choose a password.
 2. **Add a device** (Добавить устройство). Choose the OS and run the supplied command on the computer you want to connect. Approve the service installation, enter the six digits displayed on that computer in the dashboard and give it a name such as “Home”.
-3. **Connect your AI client** (Подключить ИИ). On the machine running your AI client, select your client and platform in the wizard. Follow the instructions to install `rh-mcp`, create a personal key and register RHelper with the client. Paste the key into the hidden terminal prompt. Keep it out of chat.
+3. **Connect your AI.** Open «Подключить ИИ», copy the instruction and send it to a local agent with terminal access. Return to the same tab, verify the request and approve access. The agent installs the bridge, registers it with the client and checks the device list. The invitation expires after 10 minutes. Some clients require a restart. Manual setup remains available.
 
 Try this in your AI client.
 
@@ -74,8 +74,12 @@ No inbound ports or VPN are required on the paired computer. Other clients that 
 | File transfers · `rh_push_file`, `rh_pull_file` | ✓ | ✓ | ✓ |
 | Screenshots · `rh_screenshot` | ✓ | — | — |
 | Mouse and keyboard · `rh_click`, `rh_type`, `rh_keys` | ✓ | — | — |
+| A chain of desktop actions in one call · `rh_do`, `rh_look` | ✓ | — | — |
+| Telegram Desktop messages · `rh_telegram` | ✓ | — | — |
 
-Windows screen capture and input require an active user session. Builds target x64 and ARM64.
+Windows screen capture and input require an active user session. The Windows agent supports x86 (32-bit), x64 and ARM64. Linux and macOS builds target x64 and ARM64.
+
+Agents update themselves: they compare versions with the relay on every connection, including after a reboot, and every 6 hours.
 
 </details>
 
@@ -109,13 +113,18 @@ sudo rh-agent service-uninstall
 
 ## Self-hosting and development
 
-The open-source relay supports a single owner. Email registration, separate accounts and guest access described above are features of the [hosted service](https://rh.indigosmart.ru/). The relay, agent and MCP bridge are written in Go. See the [self-hosting guide in Russian](docs/personal-relay.md) and [build script](scripts/build.ps1). Install the Go version listed in [go.mod](go.mod), then run the checks.
+All of RHelper is open source: the relay with its dashboard, the agent and the MCP bridge. Your own server can do everything the [hosted service](https://rh.indigosmart.ru/) does. The guides are in Russian for now.
+
+- [A relay just for you](docs/personal-relay.md): one owner, no registration.
+- [A relay with accounts](docs/self-host.md): sign-in by email, Google or Telegram, and guest access.
+
+The code is written in Go. Install the version listed in [go.mod](go.mod), then run the checks.
 
 ```sh
 go test ./...
 go vet ./...
 ```
 
-Have a use case or found a bug? [Open an issue](https://github.com/n1ghtmare-dev/rhelper/issues) with your OS, AI client, expected behavior and actual result. Remove credentials, pairing codes and personal data first.
+Have a use case or found a bug? [Open an issue](https://github.com/n1ghtmare-dev/rhelper/issues). To propose a change, see [CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities [privately](SECURITY.md).
 
 [MIT license](LICENSE)　·　[Русский](README.md)

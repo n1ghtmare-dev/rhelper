@@ -1,17 +1,17 @@
 #!/bin/sh
 # RHelper — установка агента на Linux и macOS одной командой:
 #
-#   curl -fsSL https://rh.indigosmart.ru/i.sh | sh
+#   curl -fsSL https://relay.example.org/i.sh | sh
 #
 # Что делает: по /dl/manifest.json скачивает rh-agent для этой системы
 # (linux/darwin × amd64/arm64; curl, иначе wget), сверяет sha256 (sha256sum
 # или shasum -a 256) и от root (sudo, если нужно; пароль sudo спрашивает
 # с терминала, не из канала curl) выполняет «rh-agent pair» — код для
-# Claude появится в терминале — и «rh-agent service-install». Если агент
+# кабинета появится в терминале — и «rh-agent service-install». Если агент
 # уже установлен и привязан (есть конфиг и служба) — только обновляет
 # бинарник и перезапускает службу, без нового кода.
 #
-# RH_RELAY — адрес посредника вместо https://rh.indigosmart.ru (для проверки).
+# RH_RELAY — адрес посредника вместо https://relay.example.org (для проверки).
 # RH_INSTALL_NOMAIN=1 — только объявить функции (install_test.sh).
 #
 # Только POSIX sh (на macOS и в Debian /bin/sh — не bash). Весь код —
@@ -26,7 +26,7 @@
 # плоские (только строковые поля). Это верно для версий, путей и sha256.
 set -eu
 
-RH_DEFAULT_RELAY=https://rh.indigosmart.ru
+RH_DEFAULT_RELAY=__RH_PUBLIC_URL__
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -128,6 +128,7 @@ rh_root() {
 main() {
 	base=${RH_RELAY:-$RH_DEFAULT_RELAY}
 	base=${base%/}
+	case "$base" in __*) die "Скопируйте команду подключения из кабинета RHelper (RH_RELAY)" ;; esac
 	platform=$(rh_detect_platform)
 
 	if rh_insecure_base "$base"; then

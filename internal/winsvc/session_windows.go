@@ -103,10 +103,20 @@ func userSession() (uint32, bool) {
 // restarts it when it exits, and moves it when the session changes. Run it
 // only from the service (CreateProcessAsUser with another session needs
 // SE_TCB_NAME, which LocalSystem has).
+//
+// The helper is not in a kill-on-close job: that would kill it before it
+// removes its tray icon, along with the programs it has opened for the user.
+// It exits by itself when the service's pipe closes, also after a crash.
 type Launcher struct {
 	Exe  string
 	Args []string
+	// Quit asks the running helper to exit.
+	Quit func()
 }
+
+// quitWait: how long the helper may take to exit; a bit more than the time
+// after which it gives up on its tray (desktop.quitWait).
+const quitWait = 3 * time.Second
 
 type child struct {
 	proc    windows.Handle
@@ -120,8 +130,15 @@ func (c *child) alive() bool {
 	return err == nil && ev == uint32(windows.WAIT_TIMEOUT)
 }
 
-func (c *child) stop() {
+// stop asks the process to exit and kills it only if it does not: a killed
+// helper leaves its icon in the tray.
+func (c *child) stop(quit func(), wait time.Duration) {
+	if quit != nil && c.alive() {
+		quit()
+		windows.WaitForSingleObject(c.proc, uint32(wait/time.Millisecond))
+	}
 	if c.alive() {
+		slog.Warn("desktop helper did not exit, killing it", "pid", c.pid)
 		windows.TerminateProcess(c.proc, 1)
 	}
 	windows.CloseHandle(c.proc)
@@ -129,14 +146,10 @@ func (c *child) stop() {
 
 // Run supervises the helper until ctx is done, then stops it.
 func (l *Launcher) Run(ctx context.Context) {
-	job := killOnCloseJob() // the helper dies with the service, even on a crash
-	if job != 0 {
-		defer windows.CloseHandle(job)
-	}
 	var cur *child
 	defer func() {
 		if cur != nil {
-			cur.stop()
+			cur.stop(l.Quit, quitWait)
 		}
 	}()
 	var lastErr string
@@ -149,7 +162,7 @@ func (l *Launcher) Run(ctx context.Context) {
 		case !ok:
 			if cur != nil {
 				slog.Info("no user session, stopping desktop helper", "pid", cur.pid)
-				cur.stop()
+				cur.stop(l.Quit, quitWait)
 				cur = nil
 			}
 		case cur != nil && cur.session == sid && cur.alive():
@@ -168,7 +181,7 @@ func (l *Launcher) Run(ctx context.Context) {
 						slog.Warn("desktop helper exited, restarting", "pid", cur.pid, "quick_exits", quickExits)
 					}
 				}
-				cur.stop()
+				cur.stop(l.Quit, quitWait)
 				cur = nil
 			}
 			c, err := launchInSession(l.Exe, l.Args, sid)
@@ -180,11 +193,6 @@ func (l *Launcher) Run(ctx context.Context) {
 				break
 			}
 			lastErr = ""
-			if job != 0 {
-				if err := windows.AssignProcessToJobObject(job, c.proc); err != nil {
-					slog.Warn("desktop helper not in job", "err", err)
-				}
-			}
 			slog.Info("desktop helper started", "session", sid, "pid", c.pid)
 			cur = c
 		}
@@ -195,23 +203,6 @@ func (l *Launcher) Run(ctx context.Context) {
 		case <-sessionNudge:
 		}
 	}
-}
-
-func killOnCloseJob() windows.Handle {
-	job, err := windows.CreateJobObject(nil, nil)
-	if err != nil {
-		slog.Warn("CreateJobObject failed", "err", err)
-		return 0
-	}
-	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
-		slog.Warn("SetInformationJobObject failed", "err", err)
-		windows.CloseHandle(job)
-		return 0
-	}
-	return job
 }
 
 // launchInSession starts exe with args in session sid on winsta0\default,

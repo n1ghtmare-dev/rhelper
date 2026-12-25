@@ -4,7 +4,7 @@
 //	rh-manifest -dir dist -version v1.2.3 [-out dist/manifest.json]
 //
 // It hashes dist/rh-agent-<goos>-<goarch>[.exe] for every agent platform
-// (all six must be there). The format is in internal/release.
+// (all supported platforms must be present). The format is in internal/release.
 package main
 
 import (

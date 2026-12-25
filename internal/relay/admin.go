@@ -44,6 +44,17 @@ func checkPassword(encoded, password string) bool {
 	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
 }
 
+func (s *Server) checkOwner(login, password string) bool {
+	want := s.cfg.AdminLogin
+	if want == "" {
+		want = "admin" // Existing self-hosted relays without an explicit login.
+	}
+	// Perform the same password verification for unknown usernames.
+	valid := checkPassword(s.cfg.AdminPassword, password)
+	login = strings.TrimSpace(login)
+	return valid && login != "" && login == want
+}
+
 const adminCookie = "rh_admin"
 
 // adminSessions holds logged-in /admin sessions (session id -> expiry).
@@ -84,8 +95,9 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35rem .
 input,button{font-size:1rem;padding:.4rem .6rem}.err{color:#b00}</style></head><body>`
 
 var loginPage = template.Must(template.New("login").Parse(pageHead + `<h1>RHelper</h1>
-<form method="post" action="/tokens">{{if .}}<p class="err">Неверный пароль</p>{{end}}
-<input type="password" name="password" placeholder="Пароль" autofocus required>
+<form method="post" action="/tokens">{{if .}}<p class="err">Неверный логин или пароль</p>{{end}}
+<input name="login" autocomplete="username" placeholder="Логин" autofocus required>
+<input type="password" name="password" autocomplete="current-password" placeholder="Пароль" required>
 <button type="submit">Войти</button></form></body></html>`))
 
 var adminPage = template.Must(template.New("admin").Parse(pageHead + `<h1>Устройства</h1>
@@ -121,7 +133,9 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 	}
 	var devices []deviceView
 	for _, d := range s.store.List() {
-		devices = append(devices, s.view(d))
+		if d.Owner == "" {
+			devices = append(devices, s.view(d))
+		}
 	}
 	adminPage.Execute(w, struct {
 		Devices []deviceView
@@ -137,7 +151,7 @@ func (s *Server) handleTokensLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if !checkPassword(s.cfg.AdminPassword, r.PostFormValue("password")) {
+	if !s.checkOwner(r.PostFormValue("login"), r.PostFormValue("password")) {
 		time.Sleep(time.Second)
 		adminHeaders(w)
 		w.WriteHeader(http.StatusUnauthorized)
@@ -150,10 +164,10 @@ func (s *Server) handleTokensLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/tokens", http.StatusSeeOther)
 }
 
-// handleLogin exchanges the admin password for a controller token so the
-// pult (/admin) can log in with a password: POST /api/login {password}.
+// handleLogin exchanges owner credentials for a private relay controller token.
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
+		Login    string `json:"login"`
 		Password string `json:"password"`
 	}
 	if !readJSON(w, r, &req) {
@@ -163,9 +177,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "password login is not configured")
 		return
 	}
-	if !checkPassword(s.cfg.AdminPassword, req.Password) {
+	if !s.checkOwner(req.Login, req.Password) {
 		time.Sleep(time.Second)
-		writeError(w, http.StatusUnauthorized, "wrong password")
+		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

@@ -1,5 +1,5 @@
 // Command rh-agent runs on a device: it pairs the device with the relay and
-// keeps a connection to it, executing operations requested by Claude.
+// keeps a connection to it, executing operations requested by a controller.
 //
 //	rh-agent pair [--relay URL] [--config PATH]
 //	rh-agent run [--config PATH]
@@ -25,11 +25,10 @@ import (
 
 	"github.com/n1ghtmare-dev/rhelper/internal/agent"
 	"github.com/n1ghtmare-dev/rhelper/internal/agent/ops"
+	"github.com/n1ghtmare-dev/rhelper/internal/desktop"
 	"github.com/n1ghtmare-dev/rhelper/internal/proto"
 	"github.com/n1ghtmare-dev/rhelper/internal/version"
 )
-
-const defaultRelay = "https://rh.indigosmart.ru"
 
 func usage() {
 	fmt.Fprintf(os.Stderr, "usage:\n  rh-agent pair [--relay URL] [--config PATH]\n  rh-agent run [--config PATH]\n  rh-agent service-install [--config PATH]\n  rh-agent service-uninstall [--config PATH]\n  rh-agent version\n")
@@ -47,9 +46,13 @@ func main() {
 	switch os.Args[1] {
 	case "pair":
 		fs := flag.NewFlagSet("pair", flag.ExitOnError)
-		relayURL := fs.String("relay", defaultRelay, "relay URL")
+		relayURL := fs.String("relay", os.Getenv("RH_RELAY"), "relay URL")
 		cfgPath := fs.String("config", agent.ConfigPath(), "config file")
 		fs.Parse(os.Args[2:])
+		if *relayURL == "" {
+			err = errors.New("укажите --relay с адресом вашего сервера RHelper")
+			break
+		}
 		err = pair(ctx, *relayURL, *cfgPath)
 	case "run":
 		fs := flag.NewFlagSet("run", flag.ExitOnError)
@@ -73,6 +76,14 @@ func main() {
 		cfgPath := fs.String("config", agent.ConfigPath(), "config file")
 		fs.Parse(os.Args[2:])
 		err = report(serviceUninstall(*cfgPath), "RHelper удалён с этого устройства.")
+	case desktop.ShellOpenCommand: // hidden: the desktop helper runs it as the user
+		if len(os.Args) != 3 {
+			usage()
+		}
+		if err := desktop.ShellOpen(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "version", "--version", "-v":
 		fmt.Println(version.Version)
 	default:
@@ -114,7 +125,7 @@ func pair(ctx context.Context, relayURL, cfgPath string) error {
 		fmt.Println()
 		fmt.Println("  ==========================================")
 		fmt.Println()
-		fmt.Printf("     Скажите Claude код:   %s\n", code)
+		fmt.Printf("     Код для кабинета RHelper:   %s\n", code)
 		fmt.Println()
 		fmt.Println("  ==========================================")
 		fmt.Println()

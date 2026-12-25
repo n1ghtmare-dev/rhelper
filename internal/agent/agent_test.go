@@ -464,8 +464,8 @@ func TestBackoff(t *testing.T) {
 
 func TestWSURL(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://rh.indigosmart.ru":   "wss://rh.indigosmart.ru/ws/device",
-		"https://rh.indigosmart.ru/":  "wss://rh.indigosmart.ru/ws/device",
+		"https://relay.example.org":   "wss://relay.example.org/ws/device",
+		"https://relay.example.org/":  "wss://relay.example.org/ws/device",
 		"http://127.0.0.1:8790":       "ws://127.0.0.1:8790/ws/device",
 		"https://example.com/prefix/": "wss://example.com/prefix/ws/device",
 	} {
@@ -479,7 +479,7 @@ func TestWSURL(t *testing.T) {
 			t.Errorf("wsURL(%q): %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"ftp://x", "http://example.com", "http://10.0.0.1:8790", "https://", "rh.indigosmart.ru"} {
+	for _, bad := range []string{"ftp://x", "http://example.com", "http://10.0.0.1:8790", "https://", "relay.example.org"} {
 		if _, err := wsURL(bad); err == nil {
 			t.Errorf("wsURL(%q) must fail", bad)
 		}

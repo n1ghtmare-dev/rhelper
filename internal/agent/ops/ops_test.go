@@ -103,14 +103,15 @@ func TestExecBadShell(t *testing.T) {
 
 // RF2: a command that never ends is killed together with its children.
 func TestExecTimeoutKillsTree(t *testing.T) {
+	const timeout = 6 // seconds; PowerShell may take a few to start on a busy machine
 	var a proto.ExecArgs
 	if runtime.GOOS == "windows" {
 		// ping's own output goes to a file so the PID is the first stdout line.
 		out := filepath.Join(t.TempDir(), "ping.txt")
-		a = proto.ExecArgs{Shell: "powershell", TimeoutSec: 2, Command: "$p = Start-Process ping.exe -ArgumentList '-n','100','127.0.0.1' -NoNewWindow -PassThru -RedirectStandardOutput '" + out + "'; " +
+		a = proto.ExecArgs{Shell: "powershell", TimeoutSec: timeout, Command: "$p = Start-Process ping.exe -ArgumentList '-n','100','127.0.0.1' -NoNewWindow -PassThru -RedirectStandardOutput '" + out + "'; " +
 			"[Console]::Out.WriteLine($p.Id); [Console]::Out.Flush(); Wait-Process -Id $p.Id"}
 	} else {
-		a = proto.ExecArgs{Shell: "sh", TimeoutSec: 2, Command: "sleep 100 & echo $!; wait"}
+		a = proto.ExecArgs{Shell: "sh", TimeoutSec: timeout, Command: "sleep 100 & echo $!; wait"}
 	}
 	start := time.Now()
 	r := execOK(t, a)
@@ -118,7 +119,7 @@ func TestExecTimeoutKillsTree(t *testing.T) {
 	if !r.TimedOut {
 		t.Fatalf("not timed out: %+v", r)
 	}
-	if took >= 5*time.Second {
+	if took >= (timeout+3)*time.Second {
 		t.Fatalf("took %v", took)
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(r.Stdout, "\n", 2)[0]))

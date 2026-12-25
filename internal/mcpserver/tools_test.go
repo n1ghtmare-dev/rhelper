@@ -82,14 +82,14 @@ func TestMCPToolsListed(t *testing.T) {
 			}
 			_ = json.Unmarshal(b, &s)
 			sort.Strings(s.Required)
-			if strings.Join(s.Required, ",") != "command,device" {
+			if strings.Join(s.Required, ",") != "command" {
 				t.Errorf("rh_exec required = %v (schema %s)", s.Required, b)
 			}
 		}
 	}
 	want := []string{"rh_devices", "rh_pair", "rh_rename", "rh_unpair", "rh_exec", "rh_sysinfo",
 		"rh_screenshot", "rh_click", "rh_mouse", "rh_type", "rh_keys", "rh_push_file",
-		"rh_pull_file", "rh_fetch_url", "rh_update"}
+		"rh_pull_file", "rh_fetch_url", "rh_update", "rh_do", "rh_look", "rh_telegram"}
 	for _, n := range want {
 		if !have[n] {
 			t.Errorf("tool %s is missing", n)
@@ -194,10 +194,26 @@ func TestMCPScreenshotReturnsImage(t *testing.T) {
 	if !strings.Contains(text(res), "2×2") {
 		t.Fatalf("text = %q", text(res))
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if args.Display != -1 {
-		t.Fatalf("default display = %d, want -1 (all)", args.Display)
+	checkArgs := func(want proto.ScreenshotArgs) {
+		t.Helper()
+		mu.Lock()
+		defer mu.Unlock()
+		if args != want {
+			t.Fatalf("screenshot arguments = %+v, want %+v", args, want)
+		}
+	}
+	checkArgs(proto.ScreenshotArgs{Display: -1, Format: "jpeg"})
+	res = callTool(t, cs, "rh_screenshot", map[string]any{"device": "pc", "display": 0, "max_side": 800})
+	if res.IsError {
+		t.Fatal(text(res))
+	}
+	checkArgs(proto.ScreenshotArgs{Display: 0, MaxSide: 800, Format: "jpeg"})
+	for _, side := range []int{-1, proto.ScreenshotDefaultSide + 1} {
+		res = callTool(t, cs, "rh_screenshot", map[string]any{"device": "pc", "max_side": side})
+		if !res.IsError || !strings.Contains(text(res), "max_side") {
+			t.Fatalf("max_side=%d: %s", side, text(res))
+		}
+		checkArgs(proto.ScreenshotArgs{Display: 0, MaxSide: 800, Format: "jpeg"})
 	}
 }
 
@@ -209,6 +225,9 @@ func TestMCPInputTools(t *testing.T) {
 	}
 	calls := make(chan call, 8)
 	env.Connect(t, "pc", "windows", func(req proto.Request) (any, error) {
+		if req.Op == proto.OpAct {
+			return nil, errors.New(proto.ErrUnknownOp) // an agent from before rh_do
+		}
 		calls <- call{req.Op, req.Args}
 		return map[string]bool{"ok": true}, nil
 	})
@@ -403,6 +422,9 @@ func TestMCPTypeWhitespace(t *testing.T) {
 	env := relaytest.Start(t)
 	got := make(chan proto.KeyboardArgs, 1)
 	env.Connect(t, "pc", "windows", func(req proto.Request) (any, error) {
+		if req.Op == proto.OpAct {
+			return nil, errors.New(proto.ErrUnknownOp) // an agent from before rh_do
+		}
 		var a proto.KeyboardArgs
 		_ = json.Unmarshal(req.Args, &a)
 		got <- a

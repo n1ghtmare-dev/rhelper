@@ -60,6 +60,9 @@ func TestBuildFormat(t *testing.T) {
 			t.Errorf("%s url %s", p, f.URL)
 		}
 	}
+	if m.Files["windows-386"].URL != "/dl/rh-agent-windows-386.exe" {
+		t.Fatal("missing x86 Windows agent")
+	}
 	if m.Files["windows-arm64"].URL != "/dl/rh-agent-windows-arm64.exe" || m.Files["darwin-arm64"].URL != "/dl/rh-agent-darwin-arm64" {
 		t.Errorf("urls: %v", m.Files)
 	}
@@ -150,7 +153,7 @@ func TestInstallPs1ParsesManifest(t *testing.T) {
 	mf := filepath.Join(dir, "manifest.json")
 	os.WriteFile(mf, b, 0o644)
 	script := repoFile(t, "install/install.ps1")
-	for _, p := range []string{"windows-amd64", "windows-arm64"} {
+	for _, p := range []string{"windows-386", "windows-amd64", "windows-arm64"} {
 		cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
 			`$env:RH_INSTALL_NOMAIN = '1'; . '`+script+`'; `+
 				`$f = Select-RhManifestFile (Get-Content -Raw -LiteralPath '`+mf+`') '`+p+`' 'https://rh.example.ru'; `+

@@ -28,7 +28,7 @@ func shellCommand(ctx context.Context, shell, command string) (*exec.Cmd, error)
 	case "", "powershell":
 		ps := filepath.Join(sys, `WindowsPowerShell\v1.0\powershell.exe`)
 		return exec.CommandContext(ctx, ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-			"-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "+command), nil
+			"-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; "+command), nil
 	case "cmd":
 		// cmd.exe converts the output of its internal commands (echo, dir,
 		// type...) to bytes with the console code page it caches at startup:

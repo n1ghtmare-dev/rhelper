@@ -210,8 +210,8 @@ func Uninstall(sp Spec) error {
 	}
 
 	var errs []error
-	// Retried: right after the service stops, its desktop helper (killed
-	// with it) may still hold desktop.log open for a moment.
+	// Retried: right after the service stops, its desktop helper may still
+	// hold desktop.log open for a moment.
 	err = removeDir(sp.DataDir)
 	for i := 0; err != nil && i < 5; i++ {
 		time.Sleep(time.Second)

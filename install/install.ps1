@@ -1,22 +1,18 @@
 ﻿# RHelper — установка агента на Windows одной командой (Windows PowerShell 5.1+):
 #
-#   irm https://rh.indigosmart.ru/i | iex
+#   irm https://relay.example.org/i | iex
 #
 # Что делает:
 #   1. без прав администратора — перезапускается через UAC (снова скачивая
 #      себя по тому же адресу, либо из того же файла);
 #   2. по /dl/manifest.json скачивает rh-agent для этой архитектуры
-#      (windows-amd64 / windows-arm64) в новую папку, доступную только
+#      (windows-386 / windows-amd64 / windows-arm64) в новую папку, доступную только
 #      SYSTEM и администраторам, и сверяет sha256;
-#   3. PromptOnSecureDesktop=0 и SoftwareSASGeneration=1 (окна UAC и
-#      Ctrl+Alt+Del доступны агенту), исключения Defender для
-#      C:\Program Files\RHelper и C:\ProgramData\RHelper (не вышло —
-#      предупреждение, установка продолжается);
-#   4. уже установлен и привязан (есть config.json и служба RHelper) —
+#   3. уже установлен и привязан (есть config.json и служба RHelper) —
 #      только обновляет бинарник и перезапускает службу; иначе
-#      «rh-agent pair» (показывает код для Claude и ждёт) и «service-install».
+#      «rh-agent pair» (показывает код для кабинета и ждёт) и «service-install».
 #
-# RH_RELAY — адрес посредника вместо https://rh.indigosmart.ru (для проверки).
+# RH_RELAY — адрес посредника вместо https://relay.example.org (для проверки).
 # RH_INSTALL_NOMAIN=1 — только объявить функции (install_test.ps1).
 #
 # Файл хранится в UTF-8 с BOM: без него PS 5.1, запуская его как файл,
@@ -31,7 +27,8 @@ $RhScriptPath = $MyInvocation.MyCommand.Path
 
 function Get-RhBase {
     $b = $env:RH_RELAY
-    if (-not $b) { $b = 'https://rh.indigosmart.ru' }
+    if (-not $b) { $b = '__RH_PUBLIC_URL__' }
+    if ($b.StartsWith('__')) { throw 'Скопируйте команду подключения из кабинета RHelper (RH_RELAY).' }
     return $b.TrimEnd('/')
 }
 
@@ -51,7 +48,7 @@ function Get-RhPlatform([string]$Arch = $env:PROCESSOR_ARCHITECTURE, [string]$Ar
     switch ($a.ToUpperInvariant()) {
         'AMD64' { return 'windows-amd64' }
         'ARM64' { return 'windows-arm64' }
-        'X86' { throw '32-битная Windows не поддерживается: RHelper работает на 64-битной Windows (x64 или ARM64).' }
+        'X86' { return 'windows-386' }
         default { throw "Неизвестная архитектура процессора: $a" }
     }
 }
@@ -166,23 +163,6 @@ function Invoke-RhAgent([string]$Exe, [string[]]$Arguments, [string]$What) {
     if ($LASTEXITCODE) { throw "$What не удалось (rh-agent $($Arguments[0]), код $LASTEXITCODE)." }
 }
 
-function Set-RhSystemPolicy {
-    $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-    # Запрос UAC на обычном рабочем столе — агент его видит и может нажать.
-    [void](New-ItemProperty -Path $key -Name PromptOnSecureDesktop -Value 0 -PropertyType DWord -Force)
-    # Ctrl+Alt+Del через SendSAS из службы.
-    [void](New-ItemProperty -Path $key -Name SoftwareSASGeneration -Value 1 -PropertyType DWord -Force)
-}
-
-function Add-RhDefenderExclusion([string[]]$Paths) {
-    try {
-        Add-MpPreference -ExclusionPath $Paths -ErrorAction Stop
-    } catch {
-        Write-Warning ("Не удалось добавить исключения Windows Defender ($($_.Exception.Message)). " +
-            "Если стоит другой антивирус — добавьте в его исключения папки: $($Paths -join ', ').")
-    }
-}
-
 function Install-RHelper {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # иначе Invoke-WebRequest в PS 5.1 качает в разы медленнее
@@ -198,7 +178,7 @@ function Install-RHelper {
         } catch {
             throw 'Без прав администратора установить RHelper нельзя (запрос UAC отклонён).'
         }
-        Write-Host 'Установка продолжается в новом окне администратора — код для Claude появится там.' -ForegroundColor Cyan
+        Write-Host 'Установка продолжается в новом окне администратора — код для кабинета появится там.' -ForegroundColor Cyan
         return
     }
 
@@ -210,19 +190,12 @@ function Install-RHelper {
     $file = Select-RhManifestFile $manifest $platform $base
     Write-Host "Версия $($file.Version), скачиваю $($file.Url) ..."
 
-    # Исключения — до скачивания (Defender нередко ложно ругается на
-    # Go-бинарники): папки, где rh-agent живёт постоянно. Папку установщика
-    # не исключаем — проверка Defender для неё остаётся.
-    Add-RhDefenderExclusion @((Join-Path $env:ProgramFiles 'RHelper'), (Join-Path $env:ProgramData 'RHelper'))
-
     Remove-RhStaleSetupDirs $env:ProgramData $RhSetupOwners
     $dir = New-RhSetupDir
     try {
         $exe = Join-Path $dir 'rh-agent.exe'
         Invoke-WebRequest -UseBasicParsing -Uri $file.Url -OutFile $exe
         Assert-RhSha256 $exe $file.Sha256
-
-        Set-RhSystemPolicy
 
         if (Test-RhInstalled) {
             Write-Host 'RHelper уже установлен и привязан — обновляю и перезапускаю службу.'

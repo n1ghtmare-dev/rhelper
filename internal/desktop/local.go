@@ -35,23 +35,25 @@ var ErrNoScreenshot = errors.New("сначала сделайте скриншо
 
 var mouseActions = map[string]bool{"move": true, "click": true, "double": true, "right": true, "middle": true, "down": true, "up": true, "scroll": true}
 
-// Local serves screenshot, mouse and keyboard on this machine through a
+// Local serves screenshot, mouse, keyboard and act on this machine through a
 // Backend. It remembers the Mapper of the last screenshot.
 type Local struct {
 	be   Backend
 	opMu sync.Mutex // one desktop operation at a time: input must not interleave
 	mu   sync.Mutex
 	last *Mapper
+	nums numberer // the controls the callers know by number; guarded by opMu
 }
 
 // NewLocal returns desktop operations over be.
 func NewLocal(be Backend) *Local { return &Local{be: be} }
 
-// Register adds the screenshot, mouse and keyboard handlers to d.
+// Register adds the screenshot, mouse, keyboard and act handlers to d.
 func (l *Local) Register(d *agent.Dispatcher) {
 	d.Register(proto.OpScreenshot, l.Screenshot)
 	d.Register(proto.OpMouse, l.Mouse)
 	d.Register(proto.OpKeyboard, l.Keyboard)
+	d.Register(proto.OpAct, l.Act)
 }
 
 func decode(raw json.RawMessage, v any) error {
@@ -74,6 +76,12 @@ func (l *Local) LastMapper() (Mapper, bool) {
 	return *l.last, true
 }
 
+func (l *Local) setLast(m Mapper) {
+	l.mu.Lock()
+	l.last = &m
+	l.mu.Unlock()
+}
+
 // Screenshot is the proto.OpScreenshot handler (missing args: display 0).
 func (l *Local) Screenshot(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a proto.ScreenshotArgs
@@ -87,16 +95,17 @@ func (l *Local) Screenshot(ctx context.Context, raw json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	b64, w, h, scale, err := encodeFrame(frame, a.MaxSide)
+	mime := mimePNG
+	if a.Format == "jpeg" {
+		mime = mimeJPEG
+	}
+	pic, scale, err := encodePicture(frame, a.MaxSide, mime)
 	if err != nil {
 		return nil, err
 	}
 	fb := frame.Bounds()
-	m := Mapper{OriginX: origin.X, OriginY: origin.Y, Width: fb.Dx(), Height: fb.Dy(), Scale: scale}
-	l.mu.Lock()
-	l.last = &m
-	l.mu.Unlock()
-	return proto.Screenshot{PNGB64: b64, Width: w, Height: h, Scale: scale, OriginX: origin.X, OriginY: origin.Y}, nil
+	l.setLast(Mapper{OriginX: origin.X, OriginY: origin.Y, Width: fb.Dx(), Height: fb.Dy(), Scale: scale})
+	return proto.Screenshot{PNGB64: pic.B64, Mime: pic.Mime, Width: pic.Width, Height: pic.Height, Scale: scale, OriginX: origin.X, OriginY: origin.Y}, nil
 }
 
 // Mouse is the proto.OpMouse handler; X, Y are pixels of the last screenshot.

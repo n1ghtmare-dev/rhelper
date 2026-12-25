@@ -287,6 +287,7 @@ func (s *Server) handleDeviceWS(w http.ResponseWriter, r *http.Request) {
 		c.close(websocket.StatusPolicyViolation, "device removed")
 		return
 	}
+	s.audit(d.Owner, "online", d.ID)
 	s.log.Info("device connected", "device", d.Name, "id", d.ID, "ip", ip, "version", hello.Version, "os", hello.OS, "arch", hello.Arch)
 	start := s.now()
 	if cur, ok := s.store.ByID(d.ID); ok { // the agent knows its name only from us
@@ -298,6 +299,9 @@ func (s *Server) handleDeviceWS(w http.ResponseWriter, r *http.Request) {
 
 	s.hub.unregister(c)
 	c.close(websocket.StatusNormalClosure, "")
+	if !s.hub.online(d.ID) {
+		s.audit(d.Owner, "offline", d.ID)
+	}
 	s.log.Info("device disconnected", "device", d.Name, "id", d.ID, "ip", ip, "after", s.now().Sub(start).Round(time.Second).String(), "reason", closeReason(err))
 }
 
@@ -390,7 +394,7 @@ func (s *Server) handleCall(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "op is required")
 		return
 	}
-	d, ok := s.resolve(r.PathValue("id"))
+	d, ok := s.callDevice(r, r.PathValue("id"), body.Op)
 	if !ok {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
@@ -421,6 +425,7 @@ func (s *Server) handleCall(w http.ResponseWriter, r *http.Request) {
 	} else if resp.Error == "" {
 		resp.Error = "failed"
 	}
+	s.recordCall(r, *d, body.Op, resp.OK)
 	s.log.Info("call", "device", d.Name, "id", d.ID, "op", body.Op, "ms", time.Since(start).Milliseconds(), "ok", resp.OK, "error", resp.Error)
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -474,6 +479,9 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, name string, 
 		return
 	}
 	b = bytes.TrimPrefix(b, []byte(utf8BOM))
+	if s.accounts != nil {
+		b = bytes.ReplaceAll(b, []byte("__RH_PUBLIC_URL__"), []byte(s.cfg.Accounts.PublicURL))
+	}
 	http.ServeContent(w, r, st.Name(), st.ModTime(), bytes.NewReader(b))
 }
 

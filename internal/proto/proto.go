@@ -218,6 +218,9 @@ type DownloadResult struct {
 type ScreenshotArgs struct {
 	Display int `json:"display"`  // -1 = all displays
 	MaxSide int `json:"max_side"` // 0 → 1600
+	// Format "jpeg" asks for a JPEG (several times smaller, faster to encode);
+	// agents older than OpAct ignore it and answer with a PNG.
+	Format string `json:"format,omitempty"`
 }
 
 // Normalized returns a copy with MaxSide defaulted (<=0 → ScreenshotDefaultSide).
@@ -230,7 +233,8 @@ func (a ScreenshotArgs) Normalized() ScreenshotArgs {
 
 // Screenshot is the result of OpScreenshot.
 type Screenshot struct {
-	PNGB64  string  `json:"png_b64"`
+	PNGB64  string  `json:"png_b64"`        // the picture, whatever Mime says
+	Mime    string  `json:"mime,omitempty"` // "" = image/png
 	Width   int     `json:"width"`
 	Height  int     `json:"height"`
 	Scale   float64 `json:"scale"`

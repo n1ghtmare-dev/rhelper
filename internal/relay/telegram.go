@@ -59,12 +59,10 @@ func (s *Server) verifyTelegram(initData string) (int64, bool) {
 	if subtle.ConstantTimeCompare([]byte(want), []byte(hash)) != 1 {
 		return 0, false
 	}
-	if ad := vals.Get("auth_date"); ad != "" {
-		if sec, err := strconv.ParseInt(ad, 10, 64); err == nil {
-			if s.now().Sub(time.Unix(sec, 0)) > telegramInitMaxAge {
-				return 0, false
-			}
-		}
+	sec, err := strconv.ParseInt(vals.Get("auth_date"), 10, 64)
+	age := s.now().Sub(time.Unix(sec, 0))
+	if err != nil || age < -time.Minute || age > telegramInitMaxAge {
+		return 0, false
 	}
 	var u struct {
 		ID int64 `json:"id"`
@@ -84,10 +82,10 @@ func (s *Server) requireTelegram(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		id, ok := s.verifyTelegram(r.Header.Get("X-Telegram-Init-Data"))
-		if !ok || (s.cfg.TelegramOwnerID != 0 && id != s.cfg.TelegramOwnerID) {
+		if !ok || (s.cfg.TelegramOwnerID == 0 || id != s.cfg.TelegramOwnerID) {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		h(w, r)
+		h(w, as(r, principal{Source: "Telegram Mini App"}))
 	}
 }

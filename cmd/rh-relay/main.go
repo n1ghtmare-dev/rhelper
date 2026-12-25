@@ -21,6 +21,7 @@ import (
 
 	"github.com/n1ghtmare-dev/rhelper/internal/relay"
 	"github.com/n1ghtmare-dev/rhelper/internal/version"
+	"golang.org/x/term"
 )
 
 const defaultData = "/opt/rhelper/data"
@@ -61,7 +62,18 @@ func main() {
 		data := fs.String("data", defaultData, "data directory (relay.json)")
 		fs.Parse(os.Args[2:])
 		fmt.Fprint(os.Stderr, "admin password: ")
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		var line string
+		if fd := int(os.Stdin.Fd()); term.IsTerminal(fd) {
+			secret, err := term.ReadPassword(fd)
+			fmt.Fprintln(os.Stderr)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			line = string(secret)
+		} else {
+			line, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+		}
 		if err := relay.SetAdminPassword(*data, strings.TrimRight(line, "\r\n")); err != nil {
 			fmt.Fprintln(os.Stderr, "rh-relay:", err)
 			os.Exit(1)
@@ -83,6 +95,7 @@ func serve(data string) error {
 	if err != nil {
 		return err
 	}
+	defer s.Close()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	hs := &http.Server{
 		Addr:              cfg.Listen,

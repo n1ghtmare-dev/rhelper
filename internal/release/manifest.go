@@ -26,7 +26,7 @@ import (
 
 // AgentPlatforms are the "<goos>-<goarch>" builds every release must carry.
 var AgentPlatforms = []string{
-	"windows-amd64", "windows-arm64",
+	"windows-386", "windows-amd64", "windows-arm64",
 	"linux-amd64", "linux-arm64",
 	"darwin-amd64", "darwin-arm64",
 }

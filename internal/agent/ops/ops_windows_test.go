@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/n1ghtmare-dev/rhelper/internal/proto"
 
@@ -113,5 +114,68 @@ func TestCmdIgnoresPlantedBinaries(t *testing.T) {
 	r := execOK(t, proto.ExecArgs{Shell: "cmd", Cwd: dir, Command: "echo Привет"})
 	if r.ExitCode != 0 || r.Stdout != "Привет\r\n" {
 		t.Fatalf("planted binary ran? exit %d stdout %q stderr %q", r.ExitCode, r.Stdout, r.Stderr)
+	}
+}
+
+// A command must not notice that its PowerShell was started ahead of time.
+func TestWarmPowerShellBehavesTheSame(t *testing.T) {
+	dir := t.TempDir()
+	run := func(command string, prepared bool) proto.ExecResult {
+		t.Helper()
+		a := proto.ExecArgs{Shell: "powershell", Command: command, Cwd: dir, TimeoutSec: 60}
+		if !prepared {
+			cmd, err := shellCommand(context.Background(), a.Shell, a.Command)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd.Dir = a.Cwd
+			out, errOut := newCappedBuffer(execOutputMax), newCappedBuffer(execOutputMax)
+			cmd.Stdout, cmd.Stderr = out, errOut
+			r, err := execResult(a.Shell, cmd, cmd.Run(), false, 0, out, errOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.(proto.ExecResult)
+		}
+		w, err := startWarm()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.idle = time.NewTimer(time.Hour)
+		warm.mu.Lock()
+		warm.ready = append([]*warmShell{w}, warm.ready...)
+		warm.mu.Unlock()
+		r, ok := execWarm(context.Background(), context.Background(), a)
+		if !ok {
+			t.Fatal("the prepared PowerShell was not used")
+		}
+		res := r.(proto.ExecResult)
+		res.DurationMs = 0
+		return res
+	}
+	for _, c := range []string{
+		"Write-Output 'Привет Ёё'; 'a \"b\" $x'",
+		"exit 5",
+		"cmd /c exit 3",
+		"Get-Item C:\\nope-nope -ErrorAction SilentlyContinue",
+		"(Get-Location).Path; [Environment]::CurrentDirectory; [IO.Path]::GetFullPath('a.txt')",
+		"$input | Measure-Object | % Count; [Console]::In.ReadToEnd().Length",
+		"Get-ChildItem Env:RHELPER* | % Name | Where-Object { $_ -ne 'RHELPER_EXEC' }",
+		"[pscustomobject]@{A=1;B='два'}",
+		"function f($a) { return $a + 1 }; f 2; $script:q = 7; $q",
+		"@'\nline 1\nline 2\n'@\n1..3 | ForEach-Object {\n $_ * 2\n}",
+		"[Console]::Error.WriteLine('oops'); 'x'",
+	} {
+		cold, hot := run(c, false), run(c, true)
+		if cold != hot {
+			t.Errorf("%s\n cold %+v\n warm %+v", c, cold, hot)
+		}
+	}
+	// The text of an error names the place in the script, which differs.
+	for _, c := range []string{"throw 'boom'", "if (", "Get-Item C:\\nope-nope", "$ErrorActionPreference='Stop'; Get-Item C:\\nope-nope; 'after'"} {
+		cold, hot := run(c, false), run(c, true)
+		if cold.ExitCode != hot.ExitCode || cold.Stdout != hot.Stdout || (cold.Stderr == "") != (hot.Stderr == "") {
+			t.Errorf("%s\n cold %+v\n warm %+v", c, cold, hot)
+		}
 	}
 }

@@ -23,7 +23,7 @@ func TestAdminPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	get := func(pass string) (int, string) {
+	get := func(login, pass string) (int, string) {
 		cfg, err := LoadConfig(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -34,7 +34,7 @@ func TestAdminPage(t *testing.T) {
 		}
 		r := httptest.NewRequest("GET", "/tokens", nil)
 		if pass != "" {
-			lr := httptest.NewRequest("POST", "/tokens", strings.NewReader(url.Values{"password": {pass}}.Encode()))
+			lr := httptest.NewRequest("POST", "/tokens", strings.NewReader(url.Values{"login": {login}, "password": {pass}}.Encode()))
 			lr.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			lw := httptest.NewRecorder()
 			s.Handler().ServeHTTP(lw, lr)
@@ -55,7 +55,7 @@ func TestAdminPage(t *testing.T) {
 		}
 		return w.Code, string(b)
 	}
-	if code, _ := get(""); code != http.StatusNotFound {
+	if code, _ := get("admin", ""); code != http.StatusNotFound {
 		t.Fatalf("no password configured: %d", code)
 	}
 	if err := SetAdminPassword(dir, "short"); err == nil {
@@ -64,13 +64,16 @@ func TestAdminPage(t *testing.T) {
 	if err := SetAdminPassword(dir, "s3cret-pass"); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := get("wrong-pass"); code != http.StatusUnauthorized || strings.Contains(body, tok) {
+	if code, _ := get("", "s3cret-pass"); code != http.StatusUnauthorized {
+		t.Fatal("password alone opened tokens")
+	}
+	if code, body := get("admin", "wrong-pass"); code != http.StatusUnauthorized || strings.Contains(body, tok) {
 		t.Fatalf("wrong password: %d", code)
 	}
-	if code, body := get(""); code != http.StatusUnauthorized || strings.Contains(body, tok) || !strings.Contains(body, `type="password"`) {
+	if code, body := get("admin", ""); code != http.StatusUnauthorized || strings.Contains(body, tok) || !strings.Contains(body, `type="password"`) {
 		t.Fatalf("login form: %d", code)
 	}
-	if code, body := get("s3cret-pass"); code != http.StatusOK || !strings.Contains(body, tok) {
+	if code, body := get("admin", "s3cret-pass"); code != http.StatusOK || !strings.Contains(body, tok) {
 		t.Fatalf("right password: %d %s", code, body)
 	}
 }
@@ -89,17 +92,20 @@ func TestPasswordLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	try := func(pw string) (int, string) {
-		r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"password":"`+pw+`"}`))
+	try := func(login, pw string) (int, string) {
+		r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"login":"`+login+`","password":"`+pw+`"}`))
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, r)
 		return w.Code, w.Body.String()
 	}
-	if code, body := try("nope"); code != http.StatusUnauthorized || strings.Contains(body, tok) {
+	if code, body := try("admin", "nope"); code != http.StatusUnauthorized || strings.Contains(body, tok) {
 		t.Fatalf("wrong: %d %s", code, body)
 	}
-	if code, body := try("s3cret-pass"); code != http.StatusOK || !strings.Contains(body, tok) {
+	if code, _ := try("", "s3cret-pass"); code != http.StatusUnauthorized {
+		t.Fatal("password alone issued a token")
+	}
+	if code, body := try("admin", "s3cret-pass"); code != http.StatusOK || !strings.Contains(body, tok) {
 		t.Fatalf("right: %d %s", code, body)
 	}
 }

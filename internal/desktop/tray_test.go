@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -21,45 +22,16 @@ func TestTrayViewStatus(t *testing.T) {
 		{proto.Event{Event: proto.EventState, Busy: true}, "Нет связи", false},
 	}
 	for _, c := range cases {
-		var m trayModel
-		v, _ := m.apply(c.ev, time.Now())
+		v := trayView(c.ev)
 		if v.Status != c.status || v.Busy != c.busy {
 			t.Errorf("%+v: status %q busy %v, want %q %v", c.ev, v.Status, v.Busy, c.status, c.busy)
 		}
 	}
-	var m trayModel
-	if v, _ := m.apply(proto.Event{Event: proto.EventState, Name: "Ноут мамы"}, time.Now()); v.Title != "RHelper — Ноут мамы" {
+	if v := trayView(proto.Event{Event: proto.EventState, Name: "Ноут мамы"}); v.Title != "RHelper — Ноут мамы" {
 		t.Errorf("title %q", v.Title)
 	}
-	if v, _ := m.apply(proto.Event{Event: proto.EventState}, time.Now()); v.Title != "RHelper" {
+	if v := trayView(proto.Event{Event: proto.EventState}); v.Title != "RHelper" {
 		t.Errorf("title without a name %q", v.Title)
-	}
-}
-
-func TestTrayToastAfterFiveMinutesIdle(t *testing.T) {
-	t0 := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	busy := proto.Event{Event: proto.EventState, Online: true, Busy: true}
-	idle := proto.Event{Event: proto.EventState, Online: true}
-	var m trayModel
-	if _, toast := m.apply(idle, t0); toast {
-		t.Fatal("toast while idle")
-	}
-	if _, toast := m.apply(busy, t0.Add(time.Second)); !toast {
-		t.Fatal("no toast on the first call")
-	}
-	if _, toast := m.apply(busy, t0.Add(2*time.Second)); toast {
-		t.Fatal("toast again while still busy")
-	}
-	m.apply(idle, t0.Add(time.Minute)) // idle from here
-	if _, toast := m.apply(busy, t0.Add(5*time.Minute)); toast {
-		t.Fatal("toast after only 4 min idle")
-	}
-	m.apply(idle, t0.Add(6*time.Minute))
-	if _, toast := m.apply(busy, t0.Add(11*time.Minute+time.Second)); !toast {
-		t.Fatal("no toast after 5 min idle")
-	}
-	if IdleBeforeToast != 5*time.Minute || ToastText != "ИИ подключился к компьютеру" {
-		t.Fatal("constants changed")
 	}
 }
 
@@ -96,5 +68,16 @@ func TestAdminFromGroups(t *testing.T) {
 		if got := adminFromGroups(c.gs); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestTrayWindows(t *testing.T) {
+	log := "time=x level=INFO msg=\"desktop helper starting\" pid=5900\n" +
+		"time=x level=INFO msg=\"tray ready\" hwnd=27526132\r\n" +
+		"time=x level=INFO msg=\"tray ready\" hwnd=0\n" +
+		"time=x level=INFO msg=\"tray ready\" hwnd=99999999999999999999999\n" +
+		"time=x level=INFO msg=\"tray ready\" hwnd=27591668\n"
+	if got := trayWindows(log); !slices.Equal(got, []uintptr{27526132, 27591668}) {
+		t.Fatalf("trayWindows = %v", got)
 	}
 }

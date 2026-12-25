@@ -64,7 +64,7 @@ func serviceRun(cfgPath string, run func(ctx context.Context) error) error {
 func desktopRun(ctx context.Context) error {
 	sp := spec(agent.ConfigPath())
 	dir := filepath.Dir(sp.LogPath())
-	if lw, err := winsvc.OpenLog(filepath.Join(dir, "desktop.log"), winsvc.MaxLogSize); err == nil {
+	if lw, err := winsvc.OpenLog(filepath.Join(dir, desktop.HelperLog), winsvc.MaxLogSize); err == nil {
 		defer lw.Close()
 		slog.SetDefault(slog.New(slog.NewTextHandler(lw, nil)))
 		log.SetOutput(lw)
@@ -143,7 +143,7 @@ func startDesktop(ctx context.Context, d *agent.Dispatcher, dev *device) func() 
 			}
 		}()
 		// Only now: a helper started before the pipe exists would give up.
-		(&winsvc.Launcher{Exe: exe, Args: []string{"desktop"}}).Run(ctx)
+		(&winsvc.Launcher{Exe: exe, Args: []string{"desktop"}, Quit: hub.Disconnect}).Run(ctx)
 	}()
 	ops.RegisterDesktop(d, hub)
 	return hub.Connected

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-hosted="0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -64,7 +64,7 @@ h2{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;
 .cmd:active{background:var(--sec)}
 .cmd-body{flex:1;min-width:0}
 .cmd-os{font-size:12px;color:var(--hint);margin-bottom:3px}
-.cmd code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:normal;overflow-wrap:anywhere}
 .copy{color:var(--accent);font-size:15px;font-weight:600;flex:0 0 auto}
 .empty{padding:26px 16px;text-align:center}
 .empty code{display:inline-block;margin-top:8px;background:var(--sec);border-radius:8px;padding:8px 11px;
@@ -100,12 +100,12 @@ h2{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;
 
   <h2>Команда для установки</h2>
   <div class="card">
-    <div class="cmd" data-cmd="irm https://rh.indigosmart.ru/i | iex">
-      <div class="cmd-body"><div class="cmd-os">Windows · PowerShell</div><code>irm https://rh.indigosmart.ru/i | iex</code></div>
+    <div class="cmd" data-os="win">
+      <div class="cmd-body"><div class="cmd-os">Windows · PowerShell</div><code></code></div>
       <span class="copy">Копировать</span>
     </div>
-    <div class="cmd" data-cmd="curl -fsSL https://rh.indigosmart.ru/i.sh | sh">
-      <div class="cmd-body"><div class="cmd-os">Linux · macOS</div><code>curl -fsSL https://rh.indigosmart.ru/i.sh | sh</code></div>
+    <div class="cmd" data-os="unix">
+      <div class="cmd-body"><div class="cmd-os">Linux · macOS</div><code></code></div>
       <span class="copy">Копировать</span>
     </div>
   </div>
@@ -116,12 +116,17 @@ h2{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;
 
 <div class="toast" id="toast"></div>
 
+<script src="/install-command.js"></script>
 <script>
 const tg = window.Telegram ? window.Telegram.WebApp : null;
 const initData = tg ? tg.initData : "";
 const $ = s => document.querySelector(s);
 let devices = [], openId = null, timer = null;
 
+for(const box of document.querySelectorAll('[data-os]')){
+ box.dataset.cmd=installCommand(box.dataset.os);
+ box.querySelector('code').textContent=box.dataset.cmd;
+}
 if (tg) { tg.ready(); tg.expand(); try{ tg.setHeaderColor('secondary_bg_color'); }catch(e){} }
 
 if (!initData) { $("#gate").classList.remove("hidden"); }
@@ -153,7 +158,7 @@ function render(){
   const list = $("#list"); list.innerHTML = "";
   if (!devices.length){
     list.innerHTML = `<div class="empty"><div class="hint">Пока ни одного устройства.</div>
-      <code>irm https://rh.indigosmart.ru/i | iex</code></div>`;
+      <span>Откройте раздел добавления устройства.</span></div>`;
     return;
   }
   devices.sort((a,b)=>(b.online-a.online)||a.name.localeCompare(b.name));

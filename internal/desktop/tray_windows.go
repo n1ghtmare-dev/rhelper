@@ -2,8 +2,6 @@ package desktop
 
 import (
 	_ "embed"
-	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,21 +23,23 @@ var iconIdle []byte
 var iconBusy []byte
 
 var (
-	shell32                       = windows.NewLazySystemDLL("shell32.dll")
-	procShellNotifyIconW          = shell32.NewProc("Shell_NotifyIconW")
 	procFindWindowExW             = user32.NewProc("FindWindowExW")
 	procGetWindowThreadProcessId  = user32.NewProc("GetWindowThreadProcessId")
 	procChangeWindowMessageFilter = user32.NewProc("ChangeWindowMessageFilterEx")
 	procRegisterWindowMessageW    = user32.NewProc("RegisterWindowMessageW")
+	procShellNotifyIconW          = windows.NewLazySystemDLL("shell32.dll").NewProc("Shell_NotifyIconW")
 )
 
 // fyne.io/systray internals the tray relies on (v1.12.x): its hidden window
-// class, the notification icon ID and the callback message.
+// class, the callback message and the icon's number.
 const (
 	systrayClass    = "SystrayClass"
-	systrayIconID   = 100
 	systrayCallback = 0x0400 + 1 // WM_USER+1
+	systrayIconID   = 100
 )
+
+// quitWait: how long the tray may take to close once the service is gone.
+const quitWait = 2 * time.Second
 
 // tray is the notification-area icon of the desktop helper. The helper runs
 // as SYSTEM in the user's session; everything it opens for the user (the log
@@ -104,6 +104,12 @@ func (t *tray) run(serveErr <-chan error) error {
 			os.Exit(1)
 		}
 		systray.Quit()
+		// Nobody else ends this process when the service is gone, so it must
+		// not outlive a stuck message loop.
+		time.Sleep(quitWait)
+		slog.Error("tray did not close in time, exiting", "err", err)
+		removeIcon(t.hwnd)
+		os.Exit(1)
 	}()
 	systray.Run(t.onReady, nil)
 	return <-result
@@ -155,8 +161,7 @@ func (t *tray) onReady() {
 	t.hwnd = findSystrayWindow()
 	allowShellMessages(t.hwnd)
 
-	var model trayModel
-	view, _ := model.apply(proto.Event{Event: proto.EventState}, time.Now())
+	view := trayView(proto.Event{Event: proto.EventState})
 	mTitle := systray.AddMenuItem(view.Title, "")
 	mTitle.Disable()
 	mStatus := systray.AddMenuItem(view.Status, "")
@@ -174,7 +179,8 @@ func (t *tray) onReady() {
 	t.setIcon(false)
 	systray.SetTooltip(view.Title + ": " + view.Status)
 	t.ready.Store(true)
-	slog.Info("tray ready", "hwnd", t.hwnd)
+	go t.removeStaleIcons()
+	slog.Info(trayReady, "hwnd", t.hwnd)
 
 	shown := view
 	render := func(v TrayView) {
@@ -206,13 +212,7 @@ func (t *tray) onReady() {
 				t.mu.Lock()
 				ev := t.latest
 				t.mu.Unlock()
-				v, toast := model.apply(ev, time.Now())
-				render(v)
-				if toast {
-					if err := t.balloon(trayApp, ToastText); err != nil {
-						slog.Warn("cannot show notification", "err", err)
-					}
-				}
+				render(trayView(ev))
 			case <-mHour.ClickedCh:
 				t.send(pauseHourEvent(time.Now()))
 			case <-mRestart.ClickedCh:
@@ -324,6 +324,63 @@ func findSystrayWindow() windows.Handle {
 	}
 }
 
+// removeStaleIcons removes the icons of helpers that were killed. Explorer
+// keeps the icon of a dead process until the mouse passes over it, so every
+// kill used to leave one more. Each helper logs its tray window; the ones that
+// no longer exist are taken from there.
+func (t *tray) removeStaleIcons() {
+	if t.agentLog == "" {
+		return
+	}
+	removed := 0
+	seen := map[windows.Handle]bool{}
+	for _, name := range []string{HelperLog + ".1", HelperLog} {
+		b, err := os.ReadFile(filepath.Join(filepath.Dir(t.agentLog), name))
+		if err != nil {
+			continue
+		}
+		for _, h := range trayWindows(string(b)) {
+			hwnd := windows.Handle(h)
+			if seen[hwnd] || windows.IsWindow(windows.HWND(hwnd)) {
+				continue
+			}
+			seen[hwnd] = true
+			if removeIcon(hwnd) {
+				removed++
+			}
+		}
+	}
+	if removed > 0 {
+		slog.Info("removed tray icons of killed helpers", "count", removed)
+	}
+}
+
+// notifyIconData is NOTIFYICONDATAW.
+type notifyIconData struct {
+	Size             uint32
+	Wnd              windows.Handle
+	ID, Flags, Msg   uint32
+	Icon             windows.Handle
+	Tip              [128]uint16
+	State, StateMask uint32
+	Info             [256]uint16
+	Version          uint32
+	InfoTitle        [64]uint16
+	InfoFlags        uint32
+	GUID             windows.GUID
+	BalloonIcon      windows.Handle
+}
+
+// removeIcon removes the tray icon of the window hwnd, which may be gone
+// already, and reports whether there was one.
+func removeIcon(hwnd windows.Handle) bool {
+	const nimDelete = 2
+	nid := notifyIconData{Wnd: hwnd, ID: systrayIconID}
+	nid.Size = uint32(unsafe.Sizeof(nid))
+	r, _, _ := procShellNotifyIconW.Call(nimDelete, uintptr(unsafe.Pointer(&nid)))
+	return r != 0
+}
+
 // allowShellMessages lets Explorer (medium integrity) reach the tray window
 // of this SYSTEM process: UIPI drops messages from a lower integrity level,
 // which would swallow the icon's clicks and the "TaskbarCreated" broadcast
@@ -343,45 +400,4 @@ func allowShellMessages(hwnd windows.Handle) {
 			slog.Warn("ChangeWindowMessageFilterEx failed", "msg", msg, "err", err)
 		}
 	}
-}
-
-// notifyIconData is NOTIFYICONDATAW (shellapi.h, Vista+ layout).
-type notifyIconData struct {
-	Size            uint32
-	Wnd             windows.Handle
-	ID              uint32
-	Flags           uint32
-	CallbackMessage uint32
-	Icon            windows.Handle
-	Tip             [128]uint16
-	State           uint32
-	StateMask       uint32
-	Info            [256]uint16
-	Version         uint32 // union with uTimeout
-	InfoTitle       [64]uint16
-	InfoFlags       uint32
-	GuidItem        windows.GUID
-	BalloonIcon     windows.Handle
-}
-
-// balloon shows a notification (a toast on Windows 10/11) from the tray icon.
-// fyne.io/systray has no API for it, so Shell_NotifyIcon(NIM_MODIFY, NIF_INFO)
-// is called on its icon (window + ID 100).
-func (t *tray) balloon(title, text string) error {
-	if t.hwnd == 0 {
-		return errors.New("tray window unknown")
-	}
-	const (
-		nimModify = 0x00000001
-		nifInfo   = 0x00000010
-		niifInfo  = 0x00000001
-	)
-	nid := notifyIconData{Wnd: t.hwnd, ID: systrayIconID, Flags: nifInfo, InfoFlags: niifInfo}
-	nid.Size = uint32(unsafe.Sizeof(nid))
-	copy(nid.Info[:len(nid.Info)-1], windows.StringToUTF16(text))
-	copy(nid.InfoTitle[:len(nid.InfoTitle)-1], windows.StringToUTF16(title))
-	if r, _, err := procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(&nid))); r == 0 {
-		return fmt.Errorf("Shell_NotifyIcon: %w", err)
-	}
-	return nil
 }

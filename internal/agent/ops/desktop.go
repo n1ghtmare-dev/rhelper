@@ -10,7 +10,7 @@ import (
 )
 
 // desktopOps are executed by the desktop helper in the user's session.
-var desktopOps = []string{proto.OpScreenshot, proto.OpMouse, proto.OpKeyboard}
+var desktopOps = []string{proto.OpScreenshot, proto.OpMouse, proto.OpKeyboard, proto.OpAct}
 
 // Forwarder passes a desktop operation to the helper (desktop.Hub); it
 // returns proto.ErrNoDesktop when no helper is connected.
@@ -30,7 +30,7 @@ func registerNoDesktop(d *agent.Dispatcher) {
 	}
 }
 
-// RegisterDesktop routes screenshot, mouse and keyboard to f (the Windows
+// RegisterDesktop routes screenshot, mouse, keyboard and act to f (the Windows
 // service forwards them over the pipe to the desktop helper).
 func RegisterDesktop(d *agent.Dispatcher, f Forwarder) {
 	for _, op := range desktopOps {

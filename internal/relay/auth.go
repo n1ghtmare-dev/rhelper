@@ -60,6 +60,10 @@ func (s *Server) controllerOK(r *http.Request) bool {
 // requireController wraps a handler with controller authentication.
 func (s *Server) requireController(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if s.accounts != nil {
+			s.authorize(h, w, r)
+			return
+		}
 		if !s.controllerOK(r) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="rhelper"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized")

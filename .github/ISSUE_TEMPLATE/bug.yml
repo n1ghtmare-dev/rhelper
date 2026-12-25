@@ -1,0 +1,29 @@
+name: Ошибка / Bug
+description: Что-то работает не так / Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Уберите токены, коды привязки и личные данные. / Remove tokens, pairing codes and personal data."
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло и чего вы ждали / What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить / Steps to reproduce
+  - type: input
+    id: system
+    attributes:
+      label: Система и версия агента / OS and agent version
+      placeholder: "Windows 11 x64, rh-agent 0.5.2"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: ИИ-клиент / AI client
+      placeholder: "Claude Code, Codex, Cursor…"

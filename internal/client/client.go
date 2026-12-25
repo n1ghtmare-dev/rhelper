@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/n1ghtmare-dev/rhelper/internal/proto"
@@ -112,6 +113,9 @@ type Client struct {
 	base  string
 	token string
 	http  *http.Client
+
+	mu  sync.Mutex
+	oss map[string]string // operating system by the name or id callers use, see OS
 }
 
 // New returns a client for relayURL authenticated with token.
@@ -250,6 +254,35 @@ func (c *Client) Find(ctx context.Context, device string) (Device, error) {
 	return Device{}, notFound(device)
 }
 
+// OS returns the device's operating system ("" if it never connected). It is
+// remembered: asking the relay before every command would cost a round trip.
+// Rename and Remove, which may free a name for another device, forget it.
+func (c *Client) OS(ctx context.Context, device string) (string, error) {
+	c.mu.Lock()
+	known, ok := c.oss[device]
+	c.mu.Unlock()
+	if ok {
+		return known, nil
+	}
+	d, err := c.Find(ctx, device)
+	if err != nil || d.OS == "" {
+		return "", err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.oss == nil {
+		c.oss = map[string]string{}
+	}
+	c.oss[device] = d.OS
+	return d.OS, nil
+}
+
+func (c *Client) forgetOS() {
+	c.mu.Lock()
+	c.oss = nil
+	c.mu.Unlock()
+}
+
 func notFound(device string) error {
 	return &Error{Device: device, Code: "not_found", Message: fmt.Sprintf("устройство %q не найдено (список — rh_devices)", device)}
 }
@@ -279,6 +312,7 @@ func (c *Client) Rename(ctx context.Context, device, name string) (Device, error
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
 	var out Device
+	c.forgetOS()
 	err := c.do(ctx, http.MethodPatch, "/api/devices/"+url.PathEscape(device), map[string]string{"name": name}, &out)
 	switch {
 	case statusIs(err, http.StatusNotFound):
@@ -295,6 +329,7 @@ func (c *Client) Rename(ctx context.Context, device, name string) (Device, error
 func (c *Client) Remove(ctx context.Context, device string) error {
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
+	c.forgetOS()
 	err := c.do(ctx, http.MethodDelete, "/api/devices/"+url.PathEscape(device), nil, nil)
 	if statusIs(err, http.StatusNotFound) {
 		return notFound(device)

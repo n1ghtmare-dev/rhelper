@@ -177,6 +177,9 @@ func sendInputs(ins []input) error {
 		return nil
 	}
 	n, _, err := procSendInput.Call(uintptr(len(ins)), uintptr(unsafe.Pointer(&ins[0])), unsafe.Sizeof(ins[0]))
+	if n == 0 && err == windows.ERROR_ACCESS_DENIED {
+		return errNoInput
+	}
 	if int(n) != len(ins) {
 		return fmt.Errorf("SendInput: отправлено %d из %d событий: %v", n, len(ins), err)
 	}

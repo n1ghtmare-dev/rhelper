@@ -51,7 +51,7 @@ Check 'платформа: AMD64 -> windows-amd64' { Expect (Get-RhPlatform 'AMD
 Check 'платформа: ARM64 -> windows-arm64' { Expect (Get-RhPlatform 'ARM64' '') 'windows-arm64' }
 Check 'платформа: 32-битный PowerShell на 64-битной Windows' { Expect (Get-RhPlatform 'x86' 'AMD64') 'windows-amd64' }
 Check 'платформа: x86 на ARM64' { Expect (Get-RhPlatform 'x86' 'ARM64') 'windows-arm64' }
-Check 'платформа: 32-битная Windows не поддерживается' { ExpectThrow { Get-RhPlatform 'x86' '' } '*32-битная Windows*' }
+Check 'платформа: 32-битная Windows' { Expect (Get-RhPlatform 'x86' '') 'windows-386' }
 Check 'платформа: текущая машина' { Expect ((Get-RhPlatform) -like 'windows-*') $true }
 
 $hashA = 'a' * 64
@@ -59,10 +59,16 @@ $hashB = '0123456789abcdef' * 4
 $manifest = @"
 {"version":"1.2.3","files":{
   "linux-amd64":{"url":"/dl/rh-agent-linux-amd64","sha256":"$hashA"},
+  "windows-386":{"url":"/dl/rh-agent-windows-386.exe","sha256":"$hashA"},
   "windows-amd64": { "url": "/dl/rh-agent-windows-amd64.exe", "sha256": "$hashB" },
   "windows-arm64":{"sha256":"$hashA","url":"/dl/rh-agent-windows-arm64.exe"}}}
 "@
 
+Check 'манифест: Windows x86' {
+    $f = Select-RhManifestFile $manifest (Get-RhPlatform 'x86' '') 'https://rh.example.ru'
+    Expect $f.Url 'https://rh.example.ru/dl/rh-agent-windows-386.exe'
+    Expect $f.Sha256 $hashA
+}
 Check 'манифест: windows-amd64' {
     $f = Select-RhManifestFile $manifest 'windows-amd64' 'https://rh.example.ru'
     Expect $f.Version '1.2.3'

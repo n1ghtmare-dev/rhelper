@@ -1,0 +1,14 @@
+name: Идея / Idea
+description: Новый сценарий или улучшение / A new use case or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Какую задачу хочется решить / What you want to get done
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Как это могло бы работать / How it could work

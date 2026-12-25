@@ -24,6 +24,7 @@ var (
 
 // Device is a paired device. Only the SHA-256 of its secret is kept.
 type Device struct {
+	Owner      string    `json:"owner,omitempty"`
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	SecretHash string    `json:"secret_hash"`
@@ -110,9 +111,9 @@ func (s *Store) indexByID(id string) int {
 	return -1
 }
 
-func (s *Store) indexByName(name string) int {
+func (s *Store) indexByName(name, owner string) int {
 	for i := range s.devices {
-		if strings.EqualFold(s.devices[i].Name, name) {
+		if s.devices[i].Owner == owner && strings.EqualFold(s.devices[i].Name, name) {
 			return i
 		}
 	}
@@ -146,7 +147,7 @@ func (s *Store) Add(d Device) error {
 	if s.indexByID(d.ID) >= 0 {
 		return ErrIDTaken
 	}
-	if s.indexByName(d.Name) >= 0 {
+	if s.indexByName(d.Name, d.Owner) >= 0 {
 		return ErrNameTaken
 	}
 	if d.Created.IsZero() {
@@ -175,7 +176,7 @@ func (s *Store) ByID(id string) (*Device, bool) {
 func (s *Store) ByName(name string) (*Device, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if i := s.indexByName(name); i >= 0 {
+	if i := s.indexByName(name, ""); i >= 0 {
 		d := s.devices[i]
 		return &d, true
 	}
@@ -207,7 +208,7 @@ func (s *Store) BySecret(secret string) (*Device, bool) {
 // Rename sets a new name; it must be unique (case-insensitive) among other devices.
 func (s *Store) Rename(id, name string) error {
 	return s.mutate(id, func(d *Device) error {
-		if j := s.indexByName(name); j >= 0 && s.devices[j].ID != id {
+		if j := s.indexByName(name, d.Owner); j >= 0 && s.devices[j].ID != id {
 			return ErrNameTaken
 		}
 		d.Name = name

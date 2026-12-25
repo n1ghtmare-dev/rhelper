@@ -251,3 +251,26 @@ func TestCheckPeerRejectsNonSystem(t *testing.T) {
 		t.Fatalf("checkPeer(self): %v", err)
 	}
 }
+
+// Disconnect makes the helper's Serve return, so that it can exit by itself.
+func TestIPCDisconnect(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	name, ln := testListen(t)
+	hub := &Hub{}
+	hub.Disconnect() // nobody there: nothing happens
+	go hub.Serve(ctx, ln)
+	c, err := Dial(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- (&Helper{}).Serve(ctx, c) }()
+	waitFor(t, "helper connected", hub.Connected)
+	hub.Disconnect()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("helper still serving")
+	}
+}

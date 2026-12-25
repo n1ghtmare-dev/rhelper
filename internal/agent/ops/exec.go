@@ -53,6 +53,9 @@ func execOp(ctx context.Context, raw json.RawMessage) (any, error) {
 
 	tctx, cancel := context.WithTimeout(ctx, time.Duration(a.TimeoutSec)*time.Second)
 	defer cancel()
+	if res, ok := execWarm(ctx, tctx, a); ok {
+		return res, ctx.Err()
+	}
 	cmd, err := shellCommand(tctx, a.Shell, a.Command)
 	if err != nil {
 		return nil, err
@@ -75,12 +78,16 @@ func execOp(ctx context.Context, raw json.RawMessage) (any, error) {
 	}
 	werr := cmd.Wait()
 	tree.release()
-	res := proto.ExecResult{DurationMs: time.Since(began).Milliseconds()}
-
 	if ctx.Err() != nil {
 		return nil, ctx.Err() // the call itself was abandoned (relay gone)
 	}
-	res.TimedOut = errors.Is(tctx.Err(), context.DeadlineExceeded)
+	timedOut := errors.Is(tctx.Err(), context.DeadlineExceeded)
+	return execResult(a.Shell, cmd, werr, timedOut, time.Since(began), stdout, stderr)
+}
+
+// execResult describes a finished command.
+func execResult(shell string, cmd *exec.Cmd, werr error, timedOut bool, took time.Duration, stdout, stderr *cappedBuffer) (any, error) {
+	res := proto.ExecResult{DurationMs: took.Milliseconds(), TimedOut: timedOut}
 	var exitErr *exec.ExitError
 	switch {
 	case res.TimedOut:
@@ -93,7 +100,7 @@ func execOp(ctx context.Context, raw json.RawMessage) (any, error) {
 		return nil, werr
 	}
 
-	cp866 := a.Shell == "cmd"
+	cp866 := shell == "cmd"
 	var t1, t2 bool
 	res.Stdout, t1 = stdout.text(cp866)
 	res.Stderr, t2 = stderr.text(cp866)

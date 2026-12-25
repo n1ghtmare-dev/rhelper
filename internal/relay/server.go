@@ -4,8 +4,10 @@
 package relay
 
 import (
+	"bytes"
 	"crypto/sha256"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,10 +20,34 @@ import (
 	"time"
 )
 
-// adminHTML is the self-contained admin panel served at /admin and /.
-//
 //go:embed admin.html
-var adminHTML []byte
+var adminTemplate []byte
+
+//go:embed install-command.js
+var installCommandJS []byte
+
+//go:embed portal.js
+var portalJS []byte
+
+//go:embed devices.js
+var devicesJS []byte
+
+//go:embed portal.css
+var portalCSS []byte
+
+//go:embed banner.svg
+var banner []byte
+
+// Inline the device illustration once. Content filters can hide /banner.svg
+// even when the file is available. Keep the old URL for cached clients.
+var adminHTML = bytes.Replace(adminTemplate, []byte("{{deviceDiagram}}"),
+	[]byte("data:image/svg+xml;base64,"+base64.StdEncoding.EncodeToString(banner)), 1)
+
+//go:embed meadow.webp
+var meadow []byte
+
+//go:embed manrope.ttf
+var manrope []byte
 
 // miniAppHTML is the Telegram Mini App served at /app.
 //
@@ -33,17 +59,20 @@ const DefaultListen = "127.0.0.1:8790"
 
 // Config is read from <DataDir>/relay.json.
 type Config struct {
-	DataDir               string   `json:"-"`
-	ControllerTokenHashes []string `json:"controller_token_hashes"`
-	Listen                string   `json:"listen"`
-	DownloadDir           string   `json:"download_dir"`
+	Accounts              AccountConfig `json:"accounts,omitempty"`
+	DataDir               string        `json:"-"`
+	ControllerTokenHashes []string      `json:"controller_token_hashes"`
+	Listen                string        `json:"listen"`
+	DownloadDir           string        `json:"download_dir"`
 	// TelegramBotToken enables the Mini App (/app + /tgapi): it verifies
-	// Telegram initData. TelegramOwnerID, when set, is the only allowed user.
+	// Telegram initData. TelegramOwnerID is required and is the only allowed user.
 	TelegramBotToken string `json:"telegram_bot_token"`
 	TelegramOwnerID  int64  `json:"telegram_owner_id"`
 	// ControllerTokens are tokens kept in plaintext so /tokens can show them.
 	ControllerTokens []string `json:"controller_tokens,omitempty"`
-	// AdminPassword is a PBKDF2 hash (see HashPassword) guarding /tokens.
+	// AdminLogin identifies the owner separately from registered email accounts.
+	AdminLogin string `json:"admin_login,omitempty"`
+	// AdminPassword is the owner's PBKDF2 hash (see HashPassword).
 	AdminPassword string `json:"admin_password,omitempty"`
 }
 
@@ -66,6 +95,7 @@ func LoadConfig(dataDir string) (Config, error) {
 
 // Server is the relay HTTP server.
 type Server struct {
+	accounts    *accounts
 	cfg         Config
 	tokenHashes []string
 	admin       adminSessions
@@ -134,54 +164,101 @@ func New(cfg Config) (*Server, error) {
 	s.mux.HandleFunc("PATCH /api/devices/{id}", s.requireController(s.handleDevicePatch))
 	s.mux.HandleFunc("DELETE /api/devices/{id}", s.requireController(s.handleDeviceDelete))
 	s.mux.HandleFunc("DELETE /api/self", s.handleSelfDelete)
+	for path, asset := range map[string]struct {
+		mime string
+		data []byte
+	}{
+		"/portal.css":         {"text/css; charset=utf-8", portalCSS},
+		"/devices.js":         {"text/javascript; charset=utf-8", devicesJS},
+		"/install-command.js": {"text/javascript; charset=utf-8", installCommandJS},
+		"/portal.js":          {"text/javascript; charset=utf-8", portalJS},
+		"/banner.svg":         {"image/svg+xml", banner},
+		"/meadow.webp":        {"image/webp", meadow},
+		"/manrope.ttf":        {"font/ttf", manrope},
+	} {
+		s.mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", asset.mime)
+			_, _ = w.Write(asset.data)
+		})
+	}
 	s.mux.HandleFunc("GET /admin", s.handleAdmin)
 	s.mux.HandleFunc("GET /{$}", s.handleAdmin)
+	s.registerHub()
+	if cfg.Accounts.PublicURL != "" {
+		if err := s.enableAccounts(); err != nil {
+			return nil, err
+		}
+		return s, nil
+	}
 	s.mux.HandleFunc("GET /tokens", s.handleTokens)
 	s.mux.HandleFunc("POST /api/login", s.handleLogin)
 	s.mux.HandleFunc("POST /tokens", s.handleTokensLogin)
-	s.registerHub()
-	// Telegram Mini App: public page, actions authenticated by signed initData.
+	s.registerMiniApp()
+	return s, nil
+}
+
+func (s *Server) ownerMiniApp() bool {
+	return s.cfg.TelegramBotToken != "" && s.cfg.TelegramOwnerID != 0
+}
+
+func (s *Server) registerMiniApp() {
+	// Owner-only Mini App is independent of Telegram OIDC sign-in.
 	s.mux.HandleFunc("GET /app", s.handleMiniApp)
 	s.mux.HandleFunc("GET /tgapi/devices", s.requireTelegram(s.handleDevices))
 	s.mux.HandleFunc("POST /tgapi/pair/claim", s.requireTelegram(s.handlePairClaim))
 	s.mux.HandleFunc("PATCH /tgapi/devices/{id}", s.requireTelegram(s.handleDevicePatch))
 	s.mux.HandleFunc("DELETE /tgapi/devices/{id}", s.requireTelegram(s.handleDeviceDelete))
 	s.mux.HandleFunc("POST /tgapi/devices/{id}/call", s.requireTelegram(s.handleCall))
-	return s, nil
 }
 
 // handleAdmin serves the embedded admin panel. The page itself is public;
 // every action it performs requires the controller token.
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
+	s.servePortal(w, adminHTML)
+}
+
+func (s *Server) servePortal(w http.ResponseWriter, page []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(adminHTML)
+	if s.accounts != nil {
+		page = bytes.Replace(page, []byte(`data-hosted="0"`), []byte(`data-hosted="1"`), 1)
+	}
+	_, _ = w.Write(page)
 }
 
 // handleMiniApp serves the embedded Telegram Mini App page.
 func (s *Server) handleMiniApp(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(miniAppHTML)
+	s.servePortal(w, miniAppHTML)
 }
 
 // Handler returns the HTTP handler.
-func (s *Server) Handler() http.Handler { return s.mux }
+func (s *Server) Handler() http.Handler {
+	protected := http.NewCrossOriginProtection().Handler(s.mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if s.accounts != nil {
+			if !strings.EqualFold("https://"+r.Host, s.cfg.Accounts.PublicURL) {
+				http.Error(w, "invalid host", http.StatusMisdirectedRequest)
+				return
+			}
+			if r.URL.Path == "/app" && s.ownerMiniApp() {
+				w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://telegram.org")
+			} else {
+				w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'")
+			}
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
 
 // Store returns the device store.
 func (s *Server) Store() *Store { return s.store }
 
-// resolve finds a device by ID, then by name (case-insensitive).
-func (s *Server) resolve(idOrName string) (*Device, bool) {
-	if d, ok := s.store.ByID(idOrName); ok {
-		return d, true
-	}
-	return s.store.ByName(idOrName)
-}
-
 type deviceView struct {
 	ID       string     `json:"id"`
 	Name     string     `json:"name"`
+	Shared   bool       `json:"shared,omitempty"`
 	Online   bool       `json:"online"`
 	Paused   bool       `json:"paused"`
 	OS       string     `json:"os"`
@@ -203,7 +280,12 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 	list := s.store.List()
 	out := make([]deviceView, 0, len(list))
 	for _, d := range list {
-		out = append(out, s.view(d))
+		if !s.visible(r, d) {
+			continue
+		}
+		v := s.view(d)
+		v.Shared = d.Owner != actor(r).Owner
+		out = append(out, v)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -221,7 +303,7 @@ func (s *Server) handleDevicePatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	d, ok := s.resolve(r.PathValue("id"))
+	d, ok := s.owned(r, r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
@@ -243,6 +325,7 @@ func (s *Server) handleDevicePatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.hub != nil {
+		s.audit(d.Owner, "device.renamed", d.ID)
 		s.notifyRenamed(d.ID, d.Name)
 	}
 	writeJSON(w, http.StatusOK, s.view(*d))
@@ -250,7 +333,7 @@ func (s *Server) handleDevicePatch(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/devices/{id} — forgets the device and drops its connection.
 func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request) {
-	d, ok := s.resolve(r.PathValue("id"))
+	d, ok := s.owned(r, r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
@@ -264,6 +347,7 @@ func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.disconnect(d.ID)
+	s.audit(d.Owner, "device.removed", d.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -286,6 +370,7 @@ func (s *Server) handleSelfDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.disconnect(d.ID)
+	s.audit(d.Owner, "device.removed", d.ID)
 	s.log.Info("device unpaired itself", "device", d.Name, "id", d.ID, "ip", clientIP(r))
 	w.WriteHeader(http.StatusNoContent)
 }

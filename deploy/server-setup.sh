@@ -3,7 +3,7 @@
 # Запускать от root; повторный запуск безопасен (идемпотентно).
 #
 #   scp -P 22 deploy/server-setup.sh deploy/rh-relay.service deploy/nginx-rh.conf root@SERVER:/root/rhelper-setup/
-#   ssh -p 22 root@SERVER sh /root/rhelper-setup/server-setup.sh --vhost /etc/nginx/conf.d/rh.indigosmart.ru.conf --certbot you@example.com
+#   ssh -p 22 root@SERVER RH_DOMAIN=relay.example.org sh /root/rhelper-setup/server-setup.sh --vhost /etc/nginx/conf.d/relay.example.org.conf --certbot you@example.com
 #
 # Параметры:
 #   --vhost PATH        куда положить nginx-vhost (обязательно; файл, который
@@ -11,7 +11,7 @@
 #                       vhosts/… у ISPmanager). Чужой существующий файл не трогаем.
 #   --cert PATH --key PATH
 #                       готовый сертификат (например, выпущенный ISPmanager).
-#                       По умолчанию /etc/letsencrypt/live/rh.indigosmart.ru/{fullchain,privkey}.pem
+#                       По умолчанию /etc/letsencrypt/live/relay.example.org/{fullchain,privkey}.pem
 #   --certbot EMAIL     если сертификата нет — получить его certbot'ом (webroot);
 #                       EMAIL = - — без почты.
 #   --listen-ip IP      слушать IP:80/IP:443 (по умолчанию — IP, который уже
@@ -25,7 +25,8 @@
 # конфиги сайтов не меняет.
 set -eu
 
-DOMAIN=rh.indigosmart.ru
+DOMAIN=${RH_DOMAIN:-}
+case "$DOMAIN" in ''|*[!A-Za-z0-9.-]*) echo "Укажите RH_DOMAIN с именем сервера" >&2; exit 1 ;; esac
 BASE=/opt/rhelper
 UNIT=/etc/systemd/system/rh-relay.service
 ACME_ROOT=/var/www/rhelper-acme
@@ -120,7 +121,7 @@ if [ -z "$listen_ip" ]; then
 	listen_ip=$(printf '%s\n' "$ips" | head -n 1)
 	if [ "$(printf '%s\n' "$ips" | grep -c .)" -gt 1 ]; then
 		say "Внимание: сайты слушают :443 на нескольких IP ($(printf '%s' "$ips" | tr '\n' ' ')) — беру $listen_ip."
-		say "  Если rh.indigosmart.ru резолвится в другой адрес, повторите с --listen-ip IP."
+		say "  Если relay.example.org резолвится в другой адрес, повторите с --listen-ip IP."
 	fi
 	[ -n "$listen_ip" ] && say "Сайты слушают $listen_ip:443 — vhost будет слушать тот же адрес."
 fi
@@ -132,7 +133,7 @@ render() {
 		awk '/^server \{/ { n++ } n < 2 { print }' "$here/nginx-rh.conf"
 	else
 		cat "$here/nginx-rh.conf"
-	fi | sed \
+	fi | sed "s/relay[.]example[.]org/$DOMAIN/g" | sed \
 		-e "s|$LE_CERT|$cert|" \
 		-e "s|$LE_KEY|$key|" \
 		-e "s|^\\([[:space:]]*listen\\) 80;|\\1 ${listen_ip:+$listen_ip:}80;|" \
@@ -199,6 +200,6 @@ cat <<EOF
   2. Токен для основного ПК (создаёт и relay.json):
        sudo -u rhelper $BASE/bin/rh-relay token new --data $BASE/data
   3. systemctl restart rh-relay && systemctl status rh-relay
-  4. Проверка: curl -sf https://$DOMAIN/dl/manifest.json ; curl -sI https://indigosmart.ru/
-  5. На основном ПК: rh-mcp setup --relay https://$DOMAIN --token <токен>
+  4. Проверка: curl -sf https://$DOMAIN/dl/manifest.json
+  5. На основном ПК: rh-mcp setup --relay https://$DOMAIN
 EOF

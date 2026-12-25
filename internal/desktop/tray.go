@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/n1ghtmare-dev/rhelper/internal/proto"
@@ -22,12 +24,27 @@ const (
 	menuUninstall     = "Удалить RHelper…"
 	uninstallQuestion = "Удалить RHelper и отключить удалённый доступ?"
 	uninstallAdmin    = "Удаление доступно только администратору."
-	// ToastText is shown on the first call after IdleBeforeToast of quiet.
-	ToastText = "ИИ подключился к компьютеру"
 )
 
-// IdleBeforeToast: a call after this much idle time pops up ToastText.
-const IdleBeforeToast = 5 * time.Minute
+// HelperLog, the helper's log next to the service's one, also remembers the
+// tray windows of earlier helpers: trayReady is logged with the window's hwnd.
+const (
+	HelperLog = "desktop.log"
+	trayReady = "tray ready"
+)
+
+var trayReadyLine = regexp.MustCompile(`msg="` + trayReady + `" hwnd=(\d+)`)
+
+// trayWindows returns the tray windows recorded in a helper log.
+func trayWindows(log string) []uintptr {
+	var out []uintptr
+	for _, m := range trayReadyLine.FindAllStringSubmatch(log, -1) {
+		if h, err := strconv.ParseUint(m[1], 10, strconv.IntSize); err == nil && h != 0 {
+			out = append(out, uintptr(h))
+		}
+	}
+	return out
+}
 
 // TrayView is what the tray shows for a service state.
 type TrayView struct {
@@ -37,17 +54,10 @@ type TrayView struct {
 	Paused bool   // «снять паузу» enabled
 }
 
-// trayModel turns proto.EventState from the service into a TrayView and
-// decides when to show the toast. Not safe for concurrent use.
-type trayModel struct {
-	busy      bool
-	idleSince time.Time // when busy last ended; zero: never busy yet
-}
-
-// apply returns the view for ev at now and whether to show ToastText: busy
-// turned on after at least IdleBeforeToast of idleness (or for the first
-// time since the helper started).
-func (m *trayModel) apply(ev proto.Event, now time.Time) (TrayView, bool) {
+// trayView is what the tray shows for ev (proto.EventState from the service).
+// The icon and the status are the only sign of a working AI: there are no
+// pop-up notifications.
+func trayView(ev proto.Event) TrayView {
 	v := TrayView{Title: trayApp, Paused: ev.Paused}
 	if ev.Name != "" {
 		v.Title = trayApp + " — " + ev.Name
@@ -62,15 +72,7 @@ func (m *trayModel) apply(ev proto.Event, now time.Time) (TrayView, bool) {
 	default:
 		v.Status = statusOnline
 	}
-	toast := false
-	switch {
-	case v.Busy && !m.busy:
-		toast = m.idleSince.IsZero() || now.Sub(m.idleSince) >= IdleBeforeToast
-		m.busy = true
-	case !v.Busy && m.busy:
-		m.busy, m.idleSince = false, now
-	}
-	return v, toast
+	return v
 }
 
 // Pause requests the tray sends to the service.

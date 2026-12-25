@@ -25,6 +25,13 @@ const (
 	claimWindow      = time.Minute      // rate-limit window for failed claims
 	claimMaxFails    = 10               // failed claims allowed per window
 	maxNameLen       = 64
+
+	// With open registration one stranger must be able neither to guess the
+	// code on somebody else's screen nor to use up the shared limits above.
+	accountClaims      = 8 // claims per account in accountClaimWindow, < claimMaxFails
+	accountClaimWindow = 10 * time.Minute
+	accountClaimsDaily = 40
+	ipPairStarts       = 20 // pair/start calls per address in pairCodeTTL
 )
 
 // pairing is one pairing attempt started by an agent.
@@ -133,6 +140,10 @@ func validName(name string) (string, error) {
 
 // POST /api/pair/start (no auth) → {pair_id, code}
 func (s *Server) handlePairStart(w http.ResponseWriter, r *http.Request) {
+	if s.accounts != nil && !s.allow("pair:"+clientIP(r), ipPairStarts, pairCodeTTL) {
+		writeError(w, http.StatusTooManyRequests, "too many pairing requests, retry later")
+		return
+	}
 	now := s.now()
 	p := s.pairs
 	p.mu.Lock()
@@ -210,6 +221,11 @@ func (s *Server) handlePairClaim(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if owner := actor(r).Owner; owner != "" &&
+		(!s.allow("claim:"+owner, accountClaims, accountClaimWindow) || !s.allow("claims:"+owner, accountClaimsDaily, 24*time.Hour)) {
+		writeError(w, http.StatusTooManyRequests, "too many claims, retry later")
+		return
+	}
 
 	now := s.now()
 	p := s.pairs
@@ -228,7 +244,7 @@ func (s *Server) handlePairClaim(w http.ResponseWriter, r *http.Request) {
 	}
 
 	secret := randomToken(32)
-	dev := Device{ID: randomHex(8), Name: name, SecretHash: HashSecret(secret), Created: now}
+	dev := Device{Owner: actor(r).Owner, ID: randomHex(8), Name: name, SecretHash: HashSecret(secret), Created: now}
 	for {
 		err = s.store.Add(dev)
 		if !errors.Is(err, ErrIDTaken) {
@@ -244,6 +260,7 @@ func (s *Server) handlePairClaim(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
+	s.audit(dev.Owner, "device.added", dev.ID)
 	delete(p.live, pr.code)
 	pr.claimed = true
 	pr.claimedAt = now

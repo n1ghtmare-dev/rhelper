@@ -1,12 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-hosted="0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RHelper — пульт</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>RHelper · Все ваши устройства в одном чате с ИИ</title>
+<meta name="description" content="Подключите ноутбук, рабочий ПК и сервер по коду. Ваши ИИ-агенты увидят их по имени и смогут выполнять задачи через MCP.">
 <style>
 :root{
   --bg:#0d1014; --surface:#15191f; --surface-2:#1c222a; --line:#272e38;
@@ -27,7 +25,7 @@ input,select{font-family:inherit;font-size:inherit}
 .hidden{display:none !important}
 
 /* ---------- login ---------- */
-#login{min-height:100%;display:grid;place-items:center;padding:24px}
+#login{min-height:100%}
 .login-card{width:100%;max-width:380px}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
 .spark{width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#1f6f9c,#47c2ff);
@@ -35,19 +33,9 @@ input,select{font-family:inherit;font-size:inherit}
 .spark svg{width:19px;height:19px}
 .brand h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0}
 .brand p{margin:0;font-size:12.5px;color:var(--muted)}
-.field{margin:18px 0 10px}
-.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px}
-.field input{width:100%;background:var(--surface);border:1px solid var(--line);color:var(--text);
-  border-radius:var(--r-sm);padding:12px 13px;outline:none;transition:border-color .15s,box-shadow .15s;font-family:var(--mono)}
-.field input:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-weak)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-sm);
   padding:11px 16px;font-weight:600;transition:transform .08s,background .15s,border-color .15s,color .15s}
 .btn:active{transform:translateY(1px)}
-.btn-primary{background:var(--accent);color:#06222f;width:100%}
-.btn-primary:hover{background:#63ccff}
-.btn-primary:disabled{opacity:.55;cursor:default}
-.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:10px}
-
 /* ---------- app shell ---------- */
 #app{max-width:1000px;margin:0 auto;padding:0 20px 64px}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;
@@ -61,16 +49,7 @@ input,select{font-family:inherit;font-size:inherit}
 .refresh-dot{width:7px;height:7px;border-radius:50%;background:var(--online);box-shadow:0 0 0 0 var(--online-weak)}
 .refresh-wrap{display:flex;align-items:center;gap:7px;color:var(--faint);font-size:12.5px}
 
-/* ---------- hero / fleet status ---------- */
-.fleet{display:flex;align-items:baseline;gap:14px;padding:10px 2px 22px}
-.fleet .count{font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1}
-.fleet .count b{color:var(--online)}
-.fleet .count span{color:var(--faint)}
-.fleet .label{color:var(--muted);font-size:14px}
-.fleet .pulse{position:relative;width:11px;height:11px;align-self:center;margin-left:2px}
-.fleet .pulse i{position:absolute;inset:0;border-radius:50%;background:var(--online)}
-.fleet .pulse i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px var(--online);animation:ping 2s ease-out infinite}
-@keyframes ping{0%{transform:scale(1);opacity:.7}70%,100%{transform:scale(2.6);opacity:0}}
+
 
 /* ---------- device rows ---------- */
 .roster{display:flex;flex-direction:column;gap:10px}
@@ -83,7 +62,7 @@ input,select{font-family:inherit;font-size:inherit}
 .head{display:flex;align-items:center;gap:14px;padding:15px 17px}
 .dot{position:relative;width:9px;height:9px;border-radius:50%;background:var(--offline);flex:0 0 auto}
 .row.online .dot{background:var(--online)}
-.row.online .dot::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px var(--online);animation:ping 2.4s ease-out infinite}
+
 .row.paused .dot{background:var(--paused)}
 .id-wrap{min-width:0;flex:1}
 .name{display:flex;align-items:center;gap:9px;font-size:16.5px;font-weight:600;letter-spacing:-.01em}
@@ -137,13 +116,6 @@ pre.out .dim{color:var(--faint)}
 .empty code{display:inline-block;margin-top:10px;background:var(--surface);border:1px solid var(--line);
   border-radius:var(--r-sm);padding:10px 14px;font-family:var(--mono);font-size:13px;color:var(--accent)}
 
-/* ---------- modal ---------- */
-.overlay{position:fixed;inset:0;background:rgba(5,7,10,.78);backdrop-filter:blur(4px);z-index:50;
-  display:grid;place-items:center;padding:28px}
-.modal{max-width:95vw;max-height:92vh}
-.modal img{max-width:100%;max-height:88vh;border-radius:10px;border:1px solid var(--line)}
-.modal .x{position:fixed;top:18px;right:20px;font-size:26px;color:var(--muted);background:var(--surface);
-  border:1px solid var(--line);border-radius:50%;width:40px;height:40px}
 
 /* ---------- live view ---------- */
 .live-ov{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column}
@@ -163,7 +135,7 @@ pre.out .dim{color:var(--faint)}
 .toast{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:11px 16px;font-size:13.5px;
   box-shadow:0 12px 30px rgba(0,0,0,.4);animation:rise .22s ease}
 .toast.ok{border-color:rgba(70,208,138,.4)}
-.toast.bad{border-color:rgba(239,107,107,.45);color:#ffd9d9}
+.toast.bad{border-color:rgba(239,107,107,.45);color:var(--danger)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 .menu-wrap{position:relative}
@@ -174,407 +146,169 @@ pre.out .dim{color:var(--faint)}
 .menu button.danger:hover{background:var(--danger-weak);color:var(--danger)}
 .menu .sep{height:1px;background:var(--line);margin:5px 3px}
 
-@media (max-width:620px){
-  .fleet .count{font-size:40px}
-  .head{flex-wrap:wrap}
-  .actions{width:100%;justify-content:flex-start}
-  .act .lbl{display:none}
-  .act.icon{padding:8px 10px}
-  .act.primary .lbl{display:inline}
-}
 @media (prefers-reduced-motion:reduce){*{animation:none !important}}
 </style>
+<link rel="stylesheet" href="/portal.css">
 </head>
 <body>
 
 <!-- LOGIN -->
 <section id="login">
-  <div class="login-card">
-    <div class="brand">
-      <div class="spark"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#06222f"/></svg></div>
-      <div><h1>RHelper</h1><p>Пульт управления устройствами</p></div>
-    </div>
-    <form id="loginForm">
-      <div class="field">
-        <label for="tok">Пароль</label>
-        <input id="tok" type="password" autocomplete="current-password" placeholder="пароль" spellcheck="false" autofocus>
-      </div>
-      <button class="btn btn-primary" id="loginBtn" type="submit">Войти</button>
-      <div class="err" id="loginErr"></div>
-    </form>
+  <nav aria-label="Главное меню">
+    <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#284ffa"/><path d="M19 3 6 18h8l-1 11 14-15h-9Z" fill="white"/></svg>RHelper</strong>
+    <a href="#examples">Примеры</a><a href="#how">Как подключить</a><a href="#access">Управление доступом</a>
+    <a class="repo" href="https://github.com/n1ghtmare-dev/rhelper" target="_blank" rel="noopener noreferrer" aria-label="RHelper на GitHub" title="RHelper на GitHub">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.39c.6.11.82-.26.82-.58l-.01-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.62-5.48 5.92.43.37.82 1.1.82 2.22l-.02 3.31c0 .32.22.7.83.58A12 12 0 0 0 12 .3Z"/></svg>
+      <span>GitHub</span>
+    </a>
+    <button class="outline" id="enter">Войти</button>
+  </nav>
+
+  <div class="intro">
+    <h1>Ваш ИИ знает ваши устройства</h1>
+    <p>Подключите ноутбук, рабочий компьютер и сервер по коду.<br> Дальше просто скажите своему ИИ, что на них сделать.</p>
+    <button class="cta" id="begin">Подключить устройство</button>
   </div>
+
+  <section class="demo" aria-label="Примеры задач для ИИ">
+    <div class="question"><span>Пример</span><strong id="question">Где хватит места для архива на 40 ГБ?</strong></div>
+    <img width="1000" height="336" id="deviceDiagram" src="{{deviceDiagram}}" alt="RHelper соединяет ИИ с ноутбуком, сервером и рабочим компьютером">
+    <div class="machines">
+      <div>Ноутбук<small>12 ГБ свободно</small></div>
+      <div>Сервер<small>2 ТБ свободно</small></div>
+      <div>Рабочий ПК<small>86 ГБ свободно</small></div>
+    </div>
+    <div class="reply">
+      <button id="prev" aria-label="Предыдущий пример"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <p id="answer" aria-live="polite">Архив поместится на сервере и рабочем ПК.</p>
+      <button id="next" aria-label="Следующий пример"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="markers" aria-hidden="true"><i class="current"></i><i></i><i></i></div>
+  </section>
+
+  <section id="examples" aria-labelledby="exampleTitle">
+    <img class="meadow" src="/meadow.webp" width="1839" height="855" alt="" loading="lazy" decoding="async">
+    <h2 id="exampleTitle">Просто скажите,<br><em>что сделать</em><svg aria-hidden="true" viewBox="0 0 24 28" shape-rendering="crispEdges">
+      <path d="M1 1h3v2h3v2h3v2h3v2h3v2h3v2h3v3h-9v2h2v4h2v4h-6v-3H9v-4H7v-2H6v2H4v2H1Z" fill="#141822"/>
+      <path d="M3 4h1v1h3v2h3v2h3v2h3v2h3v1h-9v3h2v4h2v3h-2v-2h-1v-3H9v-4H6v1H4v2H3Z" fill="white"/>
+    </svg></h2>
+    <div class="story-chat">
+      <div class="story-options" role="group" aria-label="Выберите пример диалога">
+        <button type="button" aria-pressed="true" aria-controls="printStory">
+          <svg aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <path fill="#202c50" d="M5 1h14v6h3v2h1v9h-5v5H6v-5H1V9h1V7h3Z"/>
+            <path fill="#fff" d="M7 2h10v5H7zM7 15h10v6H7z"/>
+            <path fill="#a8b8d5" d="M3 9h18v7h-3v-3H6v3H3z"/><path fill="#eef6ff" d="M4 8h16v3H4z"/>
+            <path fill="#5a729e" d="M8 4h7v1H8zM8 16h8v1H8zM8 18h6v1H8z"/><path fill="#14bc72" d="M17 9h3v2h-3z"/>
+          </svg>Принтер
+        </button>
+        <button type="button" aria-pressed="false" aria-controls="fileStory">
+          <svg aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <path fill="#49321e" d="M1 4h9v2h11v4h2v6h-1v5H1Z"/>
+            <path fill="#f6972c" d="M2 5h7v2h10v12H2z"/><path fill="#fffdeb" d="M5 8h14v5H5z"/>
+            <path fill="#51331a" d="M5 10h17v1H6v4H5v4H4v-5h1Z"/><path fill="#ffcf4c" d="M6 11h16v4h-1v5H5v-5h1Z"/>
+            <path fill="#fff2a3" d="M6 11h15v2H6Z"/>
+          </svg>Файл
+        </button>
+        <button type="button" aria-pressed="false" aria-controls="webStory">
+          <svg aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <path fill="#192d59" d="M8 1h8v2h4v3h2v3h1v6h-1v3h-2v3h-4v2H8v-2H4v-3H2v-3H1V9h1V6h2V3h4Z"/>
+            <path fill="#4088f6" d="M8 3h8v1h3v3h2v10h-2v2h-3v2H8v-2H5v-2H3V7h2V5h3Z"/>
+            <path fill="#55e39a" d="M5 6h3V4h5v3h-3v3H7v2H5v-2H3V8h2ZM7 12h5v2h3v2h-3v4h-2v-4H8v-2H7ZM17 7h3v2h1v5h-3v-3h-3V9h2Z"/>
+            <path fill="#d2fff9" d="M6 6h3V5h3v1H9v1H7v2H5V7h1Z"/>
+          </svg>Сайт
+        </button>
+      </div>
+      <div class="story-head">
+        Пример диалога с ИИ
+        <button type="button" id="replayStory" aria-label="Повторить анимацию диалога">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Повторить
+        </button>
+      </div>
+      <div class="transcripts" aria-live="polite" aria-atomic="true">
+        <article class="story" id="printStory">
+          <p class="user-line">В студии принтер опять не печатает. Почини, пожалуйста.</p>
+          <p>Нашёл ПК «Студия» через RHelper. Проверю, почему не идёт печать.</p>
+          <ol>
+            <li>Студия · Windows 11</li>
+            <li>Запустил службу печати</li>
+            <li>Проверил очередь и статус принтера</li>
+          </ol>
+          <p>Готово. Оба документа ушли на печать. Очередь пуста, принтер снова доступен.</p>
+        </article>
+        <article class="story" id="fileStory" aria-hidden="true">
+          <p class="user-line">Перекинь из студии на домашний ноут последнюю версию сметы.</p>
+          <p>Сравню файлы на ПК «Студия» и скопирую свежую смету на ноутбук «Дом».</p>
+          <ol>
+            <li>Студия · Windows 11 → Дом · macOS</li>
+            <li>Нашёл три версии в папке «Проекты»</li>
+            <li>Сверил копию с оригиналом</li>
+          </ol>
+          <p>«Смета_финал.xlsx» уже в «Загрузках» на ноутбуке. Оригинал остался в студии.</p>
+        </article>
+        <article class="story" id="webStory" aria-hidden="true">
+          <p class="user-line">На «Витрине» сайт выдаёт 502. Почини и проверь, что каталог открывается.</p>
+          <p>Проверю сервер «Витрина» и посмотрю, почему сайт не отвечает.</p>
+          <ol>
+            <li>Витрина · Ubuntu</li>
+            <li>Перезапустил зависшее приложение</li>
+            <li>Проверил главную страницу и каталог</li>
+          </ol>
+          <p>Сайт снова работает. Главная открывается, в каталоге загружаются карточки товаров.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Подключите один раз.<br> Обращайтесь по имени.</h2>
+    <div class="guide">
+      <details open><summary>Добавьте компьютер по коду</summary><p>Запустите команду из кабинета на Windows, Linux или macOS. Введите шесть цифр с экрана в кабинете и назовите устройство, например «Дом».</p></details>
+      <details><summary>Выберите своего ИИ-агента</summary><p>Откройте «Подключить ИИ». Скопируйте команду в чат с агентом, у которого есть доступ к терминалу. Вернитесь в кабинет и подтвердите запрос. Для ручной настройки есть отдельная инструкция. Новый компьютер появится у всех ваших подключённых агентов при следующем запросе списка.</p></details>
+      <details><summary>Дайте первую задачу</summary><p>«Проверь, почему шумит ноутбук Дом. Пока ничего не меняй». Агент узнает, в сети ли ноутбук, и сможет проверить, какие процессы загружают его процессор.</p></details>
+      <details id="access"><summary>Управляйте доступом</summary><p>ИИ-клиент получает полный доступ к вашим устройствам с правами службы. Подключайте только доверенных агентов. Компьютер можно отвязать в кабинете, а на Windows ещё и поставить на паузу в трее.</p><p id="multiAccess" hidden>Для каждого клиента можно выпустить отдельный ключ. В кабинете доступны отзыв ключей, двухфакторная защита и временный просмотр для гостя.</p></details>
+    </div>
+  </section>
 </section>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <button id="dismiss" aria-label="Закрыть">×</button>
+  <div id="view"></div><div id="notice" role="status"></div>
+</dialog>
 
 <!-- APP -->
-<main id="app" class="hidden">
-  <div class="topbar">
-    <div class="brand"><div class="spark"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#06222f"/></svg></div><h1>RHelper</h1></div>
-    <div class="spacer"></div>
-    <div class="refresh-wrap"><span class="refresh-dot" id="rdot"></span><span id="rtext">обновлено</span></div>
-    <button class="ghost" id="copyTokenBtn" title="Скопировать токен контроллера для rh-mcp setup">Токен</button>
-    <button class="ghost" id="refreshBtn">Обновить</button>
-    <button class="ghost" id="logoutBtn">Выйти</button>
+<main aria-label="Устройства" id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><div class="spark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3 6 18h8l-1 11 14-15h-9Z" fill="currentColor"/></svg></div><h1>RHelper</h1></div>
+    <div class="quick">
+      <button id="aiBtn" aria-label="Подключить ИИ" title="Подключить ИИ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17q-2-2-2-6 0-8 10-8t10 8q0 8-10 8H9l-5 3ZM8 10v2m4-2v2m4-2v2"/></svg><span>Подключить </span>ИИ</button>
+      <button id="pairBtn" aria-label="Добавить устройство" title="Добавить устройство"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Добавить устройство</span></button>
+    </div>
+    <button id="settingsBtn" aria-label="Кабинет" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-7.5 15-7.5 15 0"/></svg><span>Кабинет</span></button>
+    <button id="logoutBtn" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5q-2 0-2 2v12q0 2 2 2h6m-1-8h11m-4-4 4 4-4 4"/></svg></button>
+  </header>
+  <div class="desk">
+  <div class="toolbar" hidden>
+    <div class="filters" role="group" aria-label="Статус устройств">
+      <button data-filter="all" aria-pressed="true">Все <span>0</span></button>
+      <button data-filter="ready" aria-pressed="false">В сети <span>0</span></button>
+      <button data-filter="paused" aria-pressed="false" hidden>На паузе <span>0</span></button>
+      <button data-filter="offline" aria-pressed="false">Не в сети <span>0</span></button>
+    </div>
+    <div id="fleetLabel" class="sr" aria-live="polite"></div>
+    <label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="find" type="search" aria-label="Поиск устройств" placeholder="Найти устройство" aria-keyshortcuts="/"><kbd>/</kbd></label>
+    <button id="toggleFind" aria-label="Поиск устройств" aria-controls="find" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button>
+    <button id="refreshBtn" title="Обновить список" aria-label="Обновить список"><span id="rtext" class="sr">Обновить</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg></button>
   </div>
-
-  <div class="fleet">
-    <div class="pulse" id="fleetPulse"><i></i></div>
-    <div class="count"><b id="nOnline">0</b><span id="nTotal">/0</span></div>
-    <div class="label" id="fleetLabel">устройств онлайн</div>
-  </div>
-
+  <p id="syncError" role="alert" hidden>Нет связи с сервером. Статусы могут быть устаревшими. Повторяем подключение…</p>
   <div class="roster" id="roster"></div>
+  <p id="noMatch" hidden>Ничего не найдено. <button id="clearSearch">Сбросить фильтры</button></p>
+  </div>
 </main>
 
-<div id="toasts"></div>
+<div id="toasts" role="status"></div>
 
-<script>
-const $ = (s,r=document)=>r.querySelector(s);
-const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
-let TOKEN = localStorage.getItem('rh_token')||'';
-let timer=null, devices=[], openId=null, openTab={};
-
-/* ---------- api ---------- */
-async function api(path,opts={}){
-  const r = await fetch(path,{...opts,headers:{'Authorization':'Bearer '+TOKEN,
-    ...(opts.body?{'Content-Type':'application/json'}:{}),...(opts.headers||{})}});
-  if(r.status===401){logout();throw new Error('unauthorized');}
-  return r;
-}
-async function call(id,op,args,timeout_sec=30){
-  const r = await api(`/api/devices/${encodeURIComponent(id)}/call`,
-    {method:'POST',body:JSON.stringify({op,args:args||{},timeout_sec})});
-  const j = await r.json();
-  if(!j.ok) throw new Error(j.error||'ошибка устройства');
-  return j.result;
-}
-
-/* ---------- toast ---------- */
-function toast(msg,kind){
-  const t=el('div','toast'+(kind?' '+kind:''),msg);$('#toasts').appendChild(t);
-  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},2600);
-}
-
-/* ---------- login ---------- */
-$('#loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const pw=$('#tok').value; if(!pw)return;
-  $('#loginBtn').disabled=true;$('#loginErr').textContent='';
-  try{
-    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
-    if(r.status===200){TOKEN=(await r.json()).token;localStorage.setItem('rh_token',TOKEN);showApp();}
-    else if(r.status===401){$('#loginErr').textContent='Неверный пароль.';TOKEN='';}
-    else{$('#loginErr').textContent='Ответ сервера: '+r.status;TOKEN='';}
-  }catch(_){$('#loginErr').textContent='Сервер недоступен.';TOKEN='';}
-  $('#loginBtn').disabled=false;
-});
-function logout(){
-  localStorage.removeItem('rh_token');TOKEN='';clearInterval(timer);
-  $('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#tok').value='';
-}
-$('#logoutBtn').addEventListener('click',logout);
-$('#refreshBtn').addEventListener('click',()=>load(true));
-$('#copyTokenBtn').addEventListener('click',()=>{
-  if(!TOKEN){toast('Токен не найден — войдите заново','bad');return;}
-  navigator.clipboard.writeText(TOKEN).then(
-    ()=>toast('Токен скопирован — не публикуйте его','ok'),
-    ()=>{prompt('Скопируйте токен:',TOKEN);});
-});
-
-function showApp(){
-  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
-  load(true);clearInterval(timer);timer=setInterval(()=>load(false),5000);
-}
-
-/* ---------- helpers ---------- */
-function relTime(iso){
-  if(!iso)return 'не подключалось';
-  const d=(Date.now()-new Date(iso).getTime())/1000;
-  if(d<60)return 'только что';
-  if(d<3600)return Math.floor(d/60)+' мин назад';
-  if(d<86400)return Math.floor(d/3600)+' ч назад';
-  return Math.floor(d/86400)+' дн назад';
-}
-function esc(s){return (s==null?'':String(s)).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
-function defaultShell(os){return os==='windows'?'powershell':'bash';}
-
-/* ---------- load + render ---------- */
-async function load(spin){
-  if(spin)$('#rtext').textContent='обновляю…';
-  try{
-    const r=await api('/api/devices'); devices=await r.json();
-    render();
-    $('#rtext').textContent='обновлено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    $('#rdot').style.background='var(--online)';
-  }catch(e){$('#rdot').style.background='var(--danger)';$('#rtext').textContent='нет связи';}
-}
-
-function render(){
-  const online=devices.filter(d=>d.online).length;
-  $('#nOnline').textContent=online;$('#nTotal').textContent='/'+devices.length;
-  $('#fleetLabel').textContent=online===1?'устройство онлайн':'устройств онлайн';
-  $('#fleetPulse').style.visibility=online?'visible':'hidden';
-
-  const root=$('#roster');root.innerHTML='';
-  if(!devices.length){
-    root.appendChild(el('div','empty',
-      `<h3>Пока ни одного устройства</h3><div>Запусти установщик на машине — и она появится здесь.</div>
-       <code>irm https://rh.indigosmart.ru/i | iex</code>`));
-    return;
-  }
-  devices.sort((a,b)=>(b.online-a.online)||a.name.localeCompare(b.name));
-  for(const d of devices) root.appendChild(renderRow(d));
-}
-
-function renderRow(d){
-  const cls='row'+(d.online?' online':'')+(d.paused?' paused':'');
-  const row=el('div',cls);row.dataset.id=d.id;
-  const status=d.online?(d.paused?'на паузе':'онлайн'):'офлайн';
-  const metaBits=[`<span class="os">${esc(d.os||'—')}</span>`,
-    d.version?`<span class="mono">${esc(d.version)}</span>`:'',
-    `<span>${d.online?status:('был '+relTime(d.last_seen))}</span>`].filter(Boolean).join('');
-
-  const head=el('div','head',`
-    <span class="dot"></span>
-    <div class="id-wrap">
-      <div class="name">${esc(d.name)}${d.paused?'<span class="badge">пауза</span>':''}</div>
-      <div class="meta">${metaBits}</div>
-    </div>`);
-  const actions=el('div','actions');
-  const assign=el('button','act primary',`<span class="lbl">Поручить&nbsp;Claude</span><span class="lbl" style="display:none"></span>`);
-  assign.innerHTML='<span class="lbl">Поручить Claude</span>';
-  assign.title='Скопировать поручение для Claude';
-  assign.onclick=()=>assignToClaude(d);
-  const live=mkAct('Live',!(d.online&&d.os==='windows'),()=>openLive(d));
-  if(d.online&&d.os==='windows') live.classList.add('primary');
-  const screen=mkAct('Экран',!d.online,()=>openPanel(d,'shot'));
-  const cons=mkAct('Консоль',!d.online,()=>openPanel(d,'console'));
-  actions.append(assign,live,screen,cons,mkMenu(d));
-  head.appendChild(actions);
-  row.appendChild(head);
-
-  const panel=el('div','panel');panel.dataset.panel=d.id;row.appendChild(panel);
-  if(openId===d.id){buildPanel(d,panel);panel.classList.add('open');}
-  return row;
-}
-function mkAct(label,disabled,fn){
-  const b=el('button','act',`<span class="lbl">${label}</span>`);
-  b.disabled=disabled;if(!disabled)b.onclick=fn;b.title=label;return b;
-}
-function mkMenu(d){
-  const wrap=el('div','menu-wrap');
-  const btn=el('button','act icon','⋯');wrap.appendChild(btn);
-  btn.onclick=e=>{e.stopPropagation();const o=wrap.querySelector('.menu');if(o){o.remove();return;}
-    closeMenus();
-    const m=el('div','menu',`<button data-a="info">Информация</button>
-      <button data-a="rename">Переименовать</button><div class="sep"></div>
-      <button data-a="del" class="danger">Удалить</button>`);
-    if(!d.online)m.querySelector('[data-a=info]').disabled=true;
-    m.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return;m.remove();
-      if(a==='info')openPanel(d,'info');if(a==='rename')renameDev(d);if(a==='del')delDev(d);};
-    wrap.appendChild(m);};
-  return wrap;
-}
-function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.remove());}
-document.addEventListener('click',closeMenus);
-
-/* ---------- expanding panel ---------- */
-function openPanel(d,tab){
-  openTab[d.id]=tab;
-  if(openId===d.id && isPaneBuilt(d.id)){switchTab(d.id,tab);return;}
-  openId=d.id;
-  render(); // re-render to attach panel
-  const panel=document.querySelector(`[data-panel="${CSS.escape(d.id)}"]`);
-  if(panel){panel.classList.add('open');}
-}
-function isPaneBuilt(id){const p=document.querySelector(`[data-panel="${CSS.escape(id)}"]`);return p&&p.childElementCount;}
-
-function buildPanel(d,panel){
-  const tabs=el('div','tabs');
-  const defs=[['console','Консоль'],['shot','Экран'],['info','Информация']];
-  defs.forEach(([k,l])=>{const t=el('button','tab'+(openTab[d.id]===k?' on':''),l);t.onclick=()=>switchTab(d.id,k);tabs.appendChild(t);});
-  const closeT=el('button','tab','Свернуть');closeT.style.marginLeft='auto';
-  closeT.onclick=()=>{openId=null;const p=document.querySelector(`[data-panel="${CSS.escape(d.id)}"]`);if(p){p.classList.remove('open');p.innerHTML='';}};
-  tabs.appendChild(closeT);
-  panel.appendChild(tabs);
-
-  panel.appendChild(buildConsole(d));
-  panel.appendChild(buildShot(d));
-  panel.appendChild(buildInfo(d));
-  switchTab(d.id,openTab[d.id]||'console',panel);
-}
-function switchTab(id,tab,panel){
-  panel=panel||document.querySelector(`[data-panel="${CSS.escape(id)}"]`);if(!panel)return;
-  openTab[id]=tab;
-  panel.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
-  const names={console:'Консоль',shot:'Экран',info:'Информация'};
-  [...panel.querySelectorAll('.tab')].find(t=>t.textContent===names[tab])?.classList.add('on');
-  panel.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===tab));
-}
-
-function buildConsole(d){
-  const pane=el('div','pane');pane.dataset.pane='console';
-  const bar=el('div','console');
-  const sel=el('select');
-  (d.os==='windows'?['powershell','cmd']:['bash','sh']).forEach(s=>{const o=el('option',null,s);o.value=s;sel.appendChild(o);});
-  const inp=el('input');inp.placeholder='команда…';inp.spellcheck=false;
-  const run=el('button','btn','Запустить');
-  bar.append(sel,inp,run);
-  const out=el('pre','out dim');out.textContent='Вывод команды появится здесь.';
-  const go=async()=>{const cmd=inp.value.trim();if(!cmd)return;
-    out.classList.add('dim');out.textContent='выполняю…';run.disabled=true;
-    try{const r=await call(d.id,'exec',{shell:sel.value,command:cmd,timeout_sec:60},70);
-      out.classList.remove('dim');
-      let h=esc(r.stdout||'');
-      if(r.stderr)h+=`<span class="e">${esc(r.stderr)}</span>`;
-      h+=`\n<span class="dim">— код ${r.exit_code}${r.timed_out?', таймаут':''}${r.truncated?', обрезано':''}, ${r.duration_ms} мс</span>`;
-      out.innerHTML=h||'(пусто)';
-    }catch(e){out.classList.remove('dim');out.innerHTML=`<span class="e">${esc(e.message)}</span>`;}
-    run.disabled=false;};
-  run.onclick=go;inp.addEventListener('keydown',e=>{if(e.key==='Enter')go();});
-  pane.append(bar,out);return pane;
-}
-function buildShot(d){
-  const pane=el('div','pane');pane.dataset.pane='shot';
-  const bar=el('div','shot-bar');
-  const btn=el('button','act','Снять экран');
-  const hint=el('span','hint','Скриншот текущего экрана устройства.');
-  bar.append(btn,hint);
-  const wrap=el('div','shot-wrap');
-  btn.onclick=async()=>{btn.disabled=true;hint.textContent='снимаю…';
-    try{const r=await call(d.id,'screenshot',{display:0,max_side:1600},40);
-      const src='data:image/png;base64,'+r.png_b64;
-      wrap.innerHTML='';const img=el('img');img.src=src;img.onclick=()=>openImg(src);
-      wrap.appendChild(img);hint.textContent=r.width+'×'+r.height;
-    }catch(e){hint.textContent='';wrap.innerHTML=`<pre class="out"><span class="e">${esc(e.message)}</span></pre>`;}
-    btn.disabled=false;};
-  pane.append(bar,wrap);return pane;
-}
-function buildInfo(d){
-  const pane=el('div','pane');pane.dataset.pane='info';
-  const box=el('div',null,'<span class="hint">Загружаю…</span>');
-  pane.appendChild(box);
-  pane._load=async()=>{try{const r=await call(d.id,'sysinfo',{},30);
-    box.innerHTML=`<dl class="info-grid">
-      <dt>Имя</dt><dd>${esc(r.hostname)}</dd>
-      <dt>Система</dt><dd>${esc(r.os)} ${esc(r.arch)}</dd>
-      <dt>Пользователь</dt><dd>${esc(r.user)}</dd>
-      <dt>Аптайм</dt><dd>${esc(r.uptime)}</dd>
-      <dt>Агент</dt><dd>${esc(r.version)}</dd>
-      <dt>Экран/ввод</dt><dd>${r.desktop?'доступны':'нет'}</dd>
-      <dt>ID</dt><dd>${esc(d.id)}</dd></dl>`;
-    }catch(e){box.innerHTML=`<pre class="out"><span class="e">${esc(e.message)}</span></pre>`;}};
-  return pane;
-}
-// load info lazily when its tab opens
-const _switch=switchTab;
-switchTab=function(id,tab,panel){_switch(id,tab,panel);
-  if(tab==='info'){const p=panel||document.querySelector(`[data-panel="${CSS.escape(id)}"]`);
-    const pane=p&&[...p.querySelectorAll('.pane')].find(x=>x.dataset.pane==='info');
-    if(pane&&pane._load&&!pane._loaded){pane._loaded=true;pane._load();}}
-};
-
-/* ---------- actions ---------- */
-function assignToClaude(d){
-  const txt=`Подключись к устройству «${d.name}» (RHelper) и `;
-  navigator.clipboard.writeText(txt).then(
-    ()=>toast('Скопировано — вставь в чат с Claude и допиши задачу','ok'),
-    ()=>toast('Не удалось скопировать','bad'));
-}
-async function renameDev(d){
-  const name=prompt('Новое имя устройства:',d.name);if(!name||name===d.name)return;
-  try{await api(`/api/devices/${encodeURIComponent(d.id)}`,{method:'PATCH',body:JSON.stringify({name})});
-    toast('Переименовано','ok');load(true);}
-  catch(e){toast('Ошибка переименования','bad');}
-}
-async function delDev(d){
-  if(!confirm(`Удалить устройство «${d.name}»? Агент на нём перестанет подключаться.`))return;
-  try{await api(`/api/devices/${encodeURIComponent(d.id)}`,{method:'DELETE'});
-    toast('Устройство удалено','ok');if(openId===d.id)openId=null;load(true);}
-  catch(e){toast('Ошибка удаления','bad');}
-}
-function openImg(src){
-  const ov=el('div','overlay');const m=el('div','modal',`<img src="${src}">`);
-  const x=el('button','x','×');ov.append(m,x);
-  const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close();};x.onclick=close;
-  document.body.appendChild(ov);
-}
-
-/* ---------- live view (поток кадров + управление) ---------- */
-function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
-function mapKey(ev){
-  const SP={Enter:'enter',Backspace:'backspace',Tab:'tab',Escape:'esc',Delete:'delete',
-    ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
-    Home:'home',End:'end',PageUp:'pageup',PageDown:'pagedown',' ':'space',
-    F1:'f1',F2:'f2',F3:'f3',F4:'f4',F5:'f5',F6:'f6',F7:'f7',F8:'f8',F9:'f9',F10:'f10',F11:'f11',F12:'f12'};
-  const mods=[];
-  if(ev.ctrlKey)mods.push('ctrl'); if(ev.altKey)mods.push('alt'); if(ev.metaKey)mods.push('win');
-  const sp=SP[ev.key];
-  if(sp){ if(ev.shiftKey)mods.push('shift'); return {keys:(mods.length?mods.join('+')+'+':'')+sp}; }
-  if(ev.key && ev.key.length===1){
-    if(ev.ctrlKey||ev.altKey||ev.metaKey) return {keys:mods.join('+')+'+'+ev.key.toLowerCase()};
-    return {text:ev.key};
-  }
-  return null;
-}
-function openLive(d){
-  const ov=el('div','live-ov');
-  ov.innerHTML=`<div class="live-bar">
-      <span class="live-name">${esc(d.name)}</span>
-      <span class="live-stat" id="lStat">подключение…</span>
-      <span style="flex:1"></span>
-      <label class="live-sel">качество
-        <select id="lQ"><option value="960">быстро</option><option value="1280" selected>норм</option><option value="1600">чётко</option></select>
-      </label>
-      <button class="live-x" id="lClose">Закрыть ✕</button>
-    </div>
-    <div class="live-stage" id="lStage" tabindex="0"><img id="lImg" draggable="false"></div>
-    <div class="live-hint">Клик — ЛКМ · двойной — двойной клик · правый клик — ПКМ · колесо — прокрутка · набирай на клавиатуре (фокус на экране)</div>`;
-  document.body.appendChild(ov);
-  const img=ov.querySelector('#lImg'), stage=ov.querySelector('#lStage'), stat=ov.querySelector('#lStat');
-  let running=true, maxSide=1280, lastMoveTs=0, pendingMove=null;
-  ov.querySelector('#lQ').onchange=e=>{maxSide=+e.target.value;};
-  function close(){ running=false; clearInterval(moveTimer); document.removeEventListener('keydown',onKey,true); ov.remove(); }
-  ov.querySelector('#lClose').onclick=close;
-
-  (async function loop(){
-    let frames=0,t0=Date.now();
-    while(running){
-      try{
-        const r=await call(d.id,'screenshot',{display:0,max_side:maxSide},20);
-        if(!running) break;
-        img.src='data:image/png;base64,'+r.png_b64; img._w=r.width; img._h=r.height;
-        frames++; const dt=(Date.now()-t0)/1000;
-        if(dt>=1){ stat.textContent=(frames/dt).toFixed(1)+' fps · '+r.width+'×'+r.height; frames=0; t0=Date.now(); }
-      }catch(e){ if(running){ stat.textContent='нет кадра…'; await sleep(600); } }
-    }
-  })();
-
-  function toXY(ev){
-    const r=img.getBoundingClientRect();
-    if(!img._w||r.width===0) return null;
-    const x=Math.round((ev.clientX-r.left)*(img._w/r.width));
-    const y=Math.round((ev.clientY-r.top)*(img._h/r.height));
-    if(x<0||y<0||x>img._w||y>img._h) return null;
-    return {x,y};
-  }
-  function mouse(action,p,dy){ if(!p&&action!=='scroll')return; call(d.id,'mouse',{action,x:p?p.x:0,y:p?p.y:0,dy:dy||0},15).catch(()=>{}); }
-  stage.addEventListener('mousemove',ev=>{ const p=toXY(ev); if(!p)return;
-    const now=Date.now(); if(now-lastMoveTs<110){ pendingMove=p; return; } lastMoveTs=now; mouse('move',p); });
-  stage.addEventListener('mousedown',()=>stage.focus());
-  stage.addEventListener('click',ev=>{ const p=toXY(ev); if(p)mouse('click',p); });
-  stage.addEventListener('dblclick',ev=>{ const p=toXY(ev); if(p)mouse('double',p); });
-  stage.addEventListener('contextmenu',ev=>{ ev.preventDefault(); const p=toXY(ev); if(p)mouse('right',p); });
-  stage.addEventListener('wheel',ev=>{ ev.preventDefault(); const p=toXY(ev); mouse('scroll',p,ev.deltaY<0?3:-3); },{passive:false});
-  const moveTimer=setInterval(()=>{ if(pendingMove&&running){ const p=pendingMove; pendingMove=null; lastMoveTs=Date.now(); mouse('move',p);} },120);
-  function onKey(ev){ if(!running)return; const k=mapKey(ev); if(!k)return; ev.preventDefault();
-    if(k.text!==undefined) call(d.id,'keyboard',{text:k.text},15).catch(()=>{});
-    else if(k.keys) call(d.id,'keyboard',{keys:k.keys},15).catch(()=>{}); }
-  document.addEventListener('keydown',onKey,true);
-  stage.focus();
-}
-
-/* ---------- boot ---------- */
-if(TOKEN) showApp();
-</script>
+<script src="/devices.js"></script>
+<script src="/install-command.js"></script>
+<script src="/portal.js"></script>
 </body>
 </html>

@@ -16,8 +16,8 @@ import (
 )
 
 // Pipe protocol: one JSON object per line in both directions.
-//   - service → helper: proto.Request (screenshot, mouse, keyboard) and
-//     proto.Event{state} for the tray;
+//   - service → helper: proto.Request (screenshot, mouse, keyboard, act),
+//     proto.Event{cancel} to stop one, and proto.Event{state} for the tray;
 //   - helper → service: proto.Response to a Request (same ID) and
 //     proto.Event{paused|exit|uninstall} from the tray.
 //
@@ -186,6 +186,13 @@ func (h *Hub) current() *peer {
 	return h.cur
 }
 
+// Disconnect closes the connection to the helper, which makes it exit.
+func (h *Hub) Disconnect() {
+	if p := h.current(); p != nil {
+		p.lc.c.Close()
+	}
+}
+
 // Connected reports whether a helper is connected now.
 func (h *Hub) Connected() bool { return h.current() != nil }
 
@@ -224,8 +231,11 @@ func (h *Hub) Call(ctx context.Context, op string, args json.RawMessage) (json.R
 	case <-p.done:
 		return nil, errors.New(proto.ErrNoDesktop)
 	case <-t.C:
+		_ = p.lc.write(proto.Event{Event: proto.EventCancel, Name: id})
 		return nil, fmt.Errorf("%s: помощник рабочего стола не ответил за %s", proto.ErrTimeout, callTimeout)
 	case <-ctx.Done():
+		// The pause is a stop button: a batch of steps must not run on.
+		_ = p.lc.write(proto.Event{Event: proto.EventCancel, Name: id})
 		return nil, ctx.Err()
 	}
 }
@@ -261,6 +271,8 @@ func (h *Helper) Serve(ctx context.Context, conn net.Conn) error {
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	defer conn.Close()
+	var rmu sync.Mutex
+	running := map[string]context.CancelFunc{} // by request ID, for EventCancel
 	for {
 		raw, err := lc.read()
 		if err != nil {
@@ -271,7 +283,16 @@ func (h *Helper) Serve(ctx context.Context, conn net.Conn) error {
 		}
 		if proto.IsEvent(raw) {
 			var ev proto.Event
-			if json.Unmarshal(raw, &ev) == nil && h.OnState != nil {
+			if json.Unmarshal(raw, &ev) != nil {
+				continue
+			}
+			if ev.Event == proto.EventCancel {
+				rmu.Lock()
+				if stop := running[ev.Name]; stop != nil {
+					stop()
+				}
+				rmu.Unlock()
+			} else if h.OnState != nil {
 				h.OnState(ev)
 			}
 			continue
@@ -281,8 +302,16 @@ func (h *Helper) Serve(ctx context.Context, conn net.Conn) error {
 			slog.Warn("service sent a bad message")
 			continue
 		}
+		rctx, stop := context.WithCancel(ctx)
+		rmu.Lock()
+		running[req.ID] = stop
+		rmu.Unlock()
 		go func() {
-			resp := h.Handle(ctx, req)
+			resp := h.Handle(rctx, req)
+			rmu.Lock()
+			delete(running, req.ID)
+			rmu.Unlock()
+			stop()
 			resp.ID = req.ID
 			if err := lc.write(resp); err != nil {
 				slog.Warn("desktop: send response failed", "op", req.Op, "err", err)
